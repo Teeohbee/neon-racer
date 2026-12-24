@@ -318,7 +318,7 @@ export function createRenderer(app: Application): Renderer {
       spriteRoot.addChild(ice, body.view, tail, you);
       carsLayer.addChild(spriteRoot);
       glows.attach(body.glow);
-      const label = new Text({ text: car.name, style: { fontFamily: "ui-monospace, Menlo, monospace", fontSize: 15, fill: car.color, fontWeight: "600" } });
+      const label = new Text({ text: car.name, style: { fontFamily: "ui-monospace, Menlo, monospace", fontSize: 15, fill: car.color, fontWeight: "700", stroke: { color: 0x05060c, width: 4, join: "round" } } });
       label.anchor.set(0.5, 1);
       labelLayer.addChild(label);
       sprite = { root: spriteRoot, body, angle: car.angle, lean: 0, lift: 0, ice, tail, you, label, color: car.color, name: car.name };
