@@ -73,7 +73,7 @@ function drawEdgeSpill(g: Graphics, track: Track, neon: readonly [number, number
 export function createLighting(app: Application): Lighting {
   const soft = softLightTexture();
   const cone = coneLightTexture();
-  let rt = RenderTexture.create({ width: 2, height: 2 });
+  const rt = RenderTexture.create({ width: 2, height: 2 });
   const view = new Sprite(rt);
   view.blendMode = "multiply";
 
@@ -174,9 +174,7 @@ export function createLighting(app: Application): Lighting {
       const rw = Math.max(2, Math.ceil(frame.sw * RESOLUTION));
       const rh = Math.max(2, Math.ceil(frame.sh * RESOLUTION));
       if (rt.width !== rw || rt.height !== rh) {
-        rt.destroy(true);
-        rt = RenderTexture.create({ width: rw, height: rh });
-        view.texture = rt;
+        rt.resize(rw, rh);
       }
       view.scale.set(frame.sw / rw, frame.sh / rh);
 

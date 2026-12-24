@@ -587,7 +587,7 @@ export function createRenderer(app: Application): Renderer {
       falls.update(dt);
       grid.visible = !scenery.active;
       warp.update(camera, frame.cars, dt);
-      scenery.update(camera, t, dt);
+      scenery.update(camera, t, dt, { w: fit.sw, h: fit.sh, zoom: fit.base / camera.scale }, lighting.view.texture);
       const skyFlashes = weather.update(frame.sketch ? null : scenery.weather(), { x: fit.vx, y: fit.vy, w: fit.vw, h: fit.vh, zoom: fit.base / camera.scale }, camera, t, { seed: frame.trackName ?? "", now: frame.now });
       boostLayers.forEach((g, k) => (g.alpha = chevronAlpha(k, t)));
       drawDangerLine(dangerG, frame.track, frame.dangerLine, t);

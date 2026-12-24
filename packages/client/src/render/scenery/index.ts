@@ -6,6 +6,8 @@ import { districtFor, type District } from "./districts";
 import { buildLayout, scatter, type Billboard, type Layout } from "./layout";
 import { range, seeded } from "./rng";
 import { lighten, openSpots, SIGNATURES, type Parts, type Tower, type View } from "./signatures";
+import { createCity, type City } from "./city";
+import { clearanceOf, DEFAULT_SKYLINE, mapCut, raise, roadObstacles, type Obstacle, type Rect } from "./skyline";
 import { buildVoidScene, type VoidScene } from "./void";
 
 const LAMP_HEIGHT = 0.05;
@@ -43,7 +45,7 @@ export interface SceneryLayers {
 export interface Scenery {
   readonly active: boolean;
   setTrack(track: Track | null, name: string | null | undefined): void;
-  update(camera: Camera, t: number, dt: number): void;
+  update(camera: Camera, t: number, dt: number, screen: { w: number; h: number; zoom: number }, light: Texture): void;
   lights(): SceneLight[];
   ambient(): number | null;
   weather(): WeatherConfig | null;
@@ -72,6 +74,7 @@ interface Built {
   voidScene: VoidScene;
   towers: Tower[];
   signatures: Parts[];
+  city: City;
 }
 
 function drawClutter(g: Graphics, layout: Layout, district: District) {
@@ -126,6 +129,7 @@ function buildBillboard(b: Billboard): { view: Container; bars: Graphics[]; scan
   view.position.set(b.x, b.y);
   view.rotation = b.angle;
   const frame = new Graphics();
+  frame.rect(-b.w / 2, -b.h / 2, b.w, b.h).fill({ color: 0x06070d, alpha: 0.92 });
   frame.rect(-b.w / 2, -b.h / 2, b.w, b.h).fill({ color: b.color, alpha: 0.16 }).stroke({ width: 4, color: b.color, alpha: 0.9 });
   view.addChild(frame);
   const bars = [0, 1, 2, 3].map((k) => {
@@ -152,6 +156,7 @@ export function createScenery(layers: SceneryLayers): Scenery {
 
   const clear = () => {
     if (!built) return;
+    built.city.destroy();
     for (const g of built.groups) g.destroy({ children: true });
     built = null;
   };
@@ -159,25 +164,52 @@ export function createScenery(layers: SceneryLayers): Scenery {
   const build = (track: Track, name: string, district: District): Built => {
     const base = buildLayout(track, name, district);
     const sigRng = seeded(`${name}:signature`);
+    const kept: Obstacle[] = [];
     const kit = {
       track,
       layout: base,
       district,
       rng: sigRng,
       soft,
-      near: (count: number, clearance: number, gapMargin: number) => scatter(sigRng, track, base.field, count, clearance, gapMargin),
+      near: (count: number, clearance: number, gapMargin: number) => {
+        const spots = scatter(sigRng, track, base.field, count, clearance, gapMargin);
+        for (const p of spots) kept.push({ x: p.x, y: p.y, r: clearance * 0.42 });
+        return spots;
+      },
       open: (count: number, minSep: number, minClear: number) => openSpots(base, count, minSep, minClear),
       clear: (x: number, y: number, margin: number) => base.field.edgeDistance(x, y) > margin && !base.field.nearGap(x, y, 20),
     };
     const signatures = (district.signatures ?? []).map((kind) => SIGNATURES[kind](kit));
     const free = (x: number, y: number) => !signatures.some((parts) => parts.reserve?.(x, y));
+    const style = { ...DEFAULT_SKYLINE, ...district.skyline };
+    for (const p of base.helipads) kept.push({ x: p.x, y: p.y, r: 115 });
+    for (const p of base.pylons) kept.push({ x: p.x, y: p.y, r: 60 });
+    for (const p of base.lamps) kept.push({ x: p.x, y: p.y, r: 30 });
+    for (const p of base.yards) kept.push({ x: p.x, y: p.y, r: 170 });
+    for (const parts of signatures) for (const tw of parts.towers ?? []) kept.push({ x: tw.x, y: tw.y, r: 40 });
+    const cityRng = seeded(`${name}:city`);
+    const obstacles = roadObstacles(track, base.gaps);
+    const raised: Rect[] = [];
+    const blocked = (r: Rect) => {
+      const cols = Math.ceil(r.w / 60);
+      const rows = Math.ceil(r.h / 60);
+      for (let i = 0; i <= cols; i++) for (let j = 0; j <= rows; j++) if (!free(r.x + (r.w * i) / cols, r.y + (r.h * j) / rows)) return true;
+      return clearanceOf(r, kept) < 0;
+    };
+    const blocks = mapCut(base.blocks, (plate) => raise(plate, { rng: cityRng, style, obstacles, blocked }));
+    mapCut(blocks, (tower) => {
+      if (tower) raised.push(tower);
+      return { leaf: tower };
+    });
+    const city = createCity(blocks, district, style);
+    const onDeck = (p: { x: number; y: number }) => free(p.x, p.y) && !raised.some((r) => p.x > r.x && p.x < r.x + r.w && p.y > r.y && p.y < r.y + r.h);
     const layout: Layout = {
       ...base,
       billboards: base.billboards.filter((p) => free(p.x, p.y)),
-      clutter: base.clutter.filter((p) => free(p.x, p.y)),
+      clutter: base.clutter.filter(onDeck),
       helipads: base.helipads.filter((p) => free(p.x, p.y)),
-      blinkers: base.blinkers.filter((p) => free(p.x, p.y)),
-      skylights: base.skylights.filter((p) => free(p.x, p.y)),
+      blinkers: base.blinkers.filter(onDeck),
+      skylights: base.skylights.filter(onDeck),
       yards: base.yards.filter((p) => free(p.x, p.y)),
       roofLines: segmentsOutside(base.roofLines, free),
     };
@@ -295,7 +327,7 @@ export function createScenery(layers: SceneryLayers): Scenery {
     const glowStatic = new Container();
     glowStatic.isRenderGroup = true;
     glowStatic.addChild(roof, clutterGlow, yardGlow);
-    glow.addChild(glowStatic, yardArcs, cables);
+    glow.addChild(glowStatic, city.view, yardArcs, cables);
     glow.addChild(lamps, blinkers, boards, pylonGlow);
     layers.glow.addChild(glow);
 
@@ -327,6 +359,7 @@ export function createScenery(layers: SceneryLayers): Scenery {
       ],
       towers: signatures.flatMap((parts) => parts.towers ?? []),
       signatures,
+      city,
       sunk: voidScene.layers,
       poles,
       steam,
@@ -376,7 +409,7 @@ export function createScenery(layers: SceneryLayers): Scenery {
       if (track && key && district) built = build(track, key, district);
     },
 
-    update(cam, t, dt) {
+    update(cam, t, dt, screen, light) {
       if (!built) return;
       camera = cam;
       time = t;
@@ -422,7 +455,7 @@ export function createScenery(layers: SceneryLayers): Scenery {
       b.blinkGroups.forEach((g, k) => (g.alpha = Math.sin(t * 2.4 + k * 2.1) > 0.55 ? 0.9 : 0.12));
       for (const bb of b.billboards) {
         const flicker = Math.sin(t * 37 + bb.data.phase * 50) > 0.97 ? 0.3 : 1;
-        bb.view.alpha = 0.65 * flicker;
+        bb.view.alpha = 0.92 * flicker;
         bb.bars.forEach((bar, k) => (bar.alpha = 0.35 + 0.65 * Math.max(0, Math.sin(t * 2 + k * 0.9 + bb.data.phase * 6))));
         bb.scan.x = (((t * 0.6 + bb.data.phase) % 1) - 0.5) * bb.data.w;
       }
@@ -493,6 +526,7 @@ export function createScenery(layers: SceneryLayers): Scenery {
       const view = viewOf(t, dt);
       for (const parts of b.signatures) parts.update?.(view);
       b.voidScene.update(t, dt);
+      b.city.update(cam, screen, light, t);
     },
 
     ambient() {
@@ -513,7 +547,7 @@ export function createScenery(layers: SceneryLayers): Scenery {
       const out: SceneLight[] = [];
       for (const l of b.layout.lamps) if (inView(l.x, l.y)) out.push({ x: l.x + Math.cos(l.angle) * 30, y: l.y + Math.sin(l.angle) * 30, size: 400, color: l.color, alpha: 0.62 });
       for (const bb of b.billboards) {
-        if (inView(bb.data.x, bb.data.y)) out.push({ x: bb.data.x, y: bb.data.y, size: 700, color: bb.data.color, alpha: 0.75 * bb.view.alpha });
+        if (inView(bb.data.x, bb.data.y)) out.push({ x: bb.data.x, y: bb.data.y, size: 700, color: bb.data.color, alpha: 0.53 * bb.view.alpha });
       }
       if (b.arcFlash) {
         const [x, y] = project(b.arcFlash.x, b.arcFlash.y, scaleFor(PYLON_HEIGHT));

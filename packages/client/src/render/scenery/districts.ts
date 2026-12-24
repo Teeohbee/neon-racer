@@ -1,4 +1,5 @@
 import type { WeatherConfig } from "../weather";
+import type { SkylineStyle } from "./skyline";
 
 export type Floor = "street" | "water" | "yard" | "plain";
 
@@ -43,6 +44,7 @@ export interface District {
   block?: { leaf: number; min: number; stop: number; inset: [number, number] };
   signatures?: SignatureKind[];
   extras?: FloorExtra[];
+  skyline?: Partial<SkylineStyle>;
   props: {
     lampSpacing: number;
     billboards: number;
@@ -71,6 +73,7 @@ export const DISTRICTS: Record<string, District> = {
     roofLight: 0x6cb8ff,
     weather: null,
     edges: [0x4aa8ff, 0xa080ff],
+    skyline: { cap: 0.34 },
     props: { lampSpacing: 260, billboards: 24, clutter: 90, helipads: 1, blinkers: 30, pylons: true, traffic: true, boats: false, yards: 12, bridges: false, crossCables: true },
   },
   Serpent: {
@@ -85,6 +88,7 @@ export const DISTRICTS: Record<string, District> = {
     roofLight: 0xff6fb4,
     weather: { rain: true, haze: 0x8a6aaa, hazeAlpha: 0.09 },
     edges: [0x2ee6d6, 0xff4fa3],
+    skyline: { cap: 0.36, lit: 0.5 },
     props: { lampSpacing: 240, billboards: 26, clutter: 80, helipads: 2, blinkers: 18, pylons: false, traffic: false, boats: true, yards: 0, bridges: true, crossCables: false },
   },
   "Kidney Bean": {
@@ -102,6 +106,7 @@ export const DISTRICTS: Record<string, District> = {
     block: { leaf: 900, min: 380, stop: 0.5, inset: [16, 40] },
     signatures: ["containers", "cranes", "warehouses"],
     extras: ["ships", "buoys"],
+    skyline: { cap: 0.16, plot: 340, lit: 0.22 },
     props: { lampSpacing: 260, billboards: 6, clutter: 50, helipads: 0, blinkers: 16, pylons: false, traffic: false, boats: true, yards: 0, bridges: false, crossCables: false },
   },
   Paperclip: {
@@ -118,6 +123,7 @@ export const DISTRICTS: Record<string, District> = {
     edges: [0xf0f4ff, 0x60a0ff],
     block: { leaf: 760, min: 340, stop: 0.4, inset: [20, 46] },
     signatures: ["glassTowers", "helipadLights", "logoBoards"],
+    skyline: { cap: 0.46, plot: 230, lit: 0.5 },
     props: { lampSpacing: 240, billboards: 6, clutter: 40, helipads: 7, blinkers: 30, pylons: false, traffic: true, boats: false, yards: 0, bridges: false, crossCables: false },
   },
   Dogbone: {
@@ -134,6 +140,7 @@ export const DISTRICTS: Record<string, District> = {
     edges: [0xff3fa0, 0xb070ff],
     signatures: ["plazas", "lanternStrings"],
     extras: ["tiles", "crowd"],
+    skyline: { cap: 0.26, lit: 0.5 },
     props: { lampSpacing: 240, billboards: 10, clutter: 50, helipads: 0, blinkers: 14, pylons: false, traffic: false, boats: false, yards: 0, bridges: false, crossCables: false },
   },
   "Chicane Ring": {
@@ -151,6 +158,7 @@ export const DISTRICTS: Record<string, District> = {
     block: { leaf: 360, min: 180, stop: 0.5, inset: [6, 14] },
     signatures: ["awnings", "lanternStrings", "stallLanterns"],
     extras: ["stalls"],
+    skyline: { cap: 0.16, plot: 170, lit: 0.55 },
     props: { lampSpacing: 220, billboards: 10, clutter: 150, helipads: 0, blinkers: 10, pylons: false, traffic: false, boats: false, yards: 0, bridges: false, crossCables: false },
   },
   Crown: {
@@ -167,6 +175,7 @@ export const DISTRICTS: Record<string, District> = {
     edges: [0xb070ff, 0x60e0ff],
     signatures: ["domes", "spires", "courtyards"],
     extras: ["gardens"],
+    skyline: { cap: 0.32, lit: 0.4 },
     props: { lampSpacing: 260, billboards: 8, clutter: 50, helipads: 1, blinkers: 10, pylons: false, traffic: false, boats: false, yards: 0, bridges: true, crossCables: false },
   },
   Arrowhead: {
@@ -183,6 +192,7 @@ export const DISTRICTS: Record<string, District> = {
     edges: [0x40e0ff, 0xd0d8ff],
     signatures: ["furnaces", "smokestacks", "conveyors"],
     extras: ["lava"],
+    skyline: { cap: 0.22, plot: 300, lit: 0.26 },
     props: { lampSpacing: 280, billboards: 6, clutter: 60, helipads: 0, blinkers: 20, pylons: false, traffic: false, boats: false, yards: 0, bridges: false, crossCables: false },
   },
   Starfish: {
@@ -199,6 +209,7 @@ export const DISTRICTS: Record<string, District> = {
     edges: [0x60f080, 0xc080ff],
     signatures: ["canopies", "greenhouses", "pond"],
     extras: ["paths", "trees"],
+    skyline: { cap: 0.18, plot: 280, lit: 0.36 },
     props: { lampSpacing: 260, billboards: 6, clutter: 40, helipads: 0, blinkers: 8, pylons: false, traffic: false, boats: false, yards: 0, bridges: false, crossCables: false },
   },
   Hook: {
@@ -216,6 +227,7 @@ export const DISTRICTS: Record<string, District> = {
     signatures: ["stadium", "floodlights"],
     roofLights: [0xff2a4a, 0x2a7aff, 0xf0f4ff],
     extras: ["crowd", "kiosks"],
+    skyline: { cap: 0.26, lit: 0.45 },
     props: { lampSpacing: 240, billboards: 10, clutter: 60, helipads: 2, blinkers: 20, pylons: false, traffic: false, boats: false, yards: 0, bridges: false, crossCables: false },
   },
 };

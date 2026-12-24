@@ -3,6 +3,7 @@ import { gapRuns, type GapSample } from "../features";
 import type { District } from "./districts";
 import { buildField, type Field } from "./field";
 import { pickOne, range, seeded, type Rng } from "./rng";
+import type { Cut } from "./skyline";
 
 const HALF = TRACK_WIDTH / 2;
 const MARGIN = 900;
@@ -64,6 +65,7 @@ export interface Yard {
 
 export interface Layout {
   plates: Building[];
+  blocks: Cut<Building>;
   roofLines: number[];
   skylights: Plate[];
   yards: Yard[];
@@ -78,9 +80,9 @@ export interface Layout {
   field: Field;
 }
 
-function plates(rng: Rng, district: District): Building[] {
+function plates(rng: Rng, district: District): { list: Building[]; tree: Cut<Building> } {
   const out: Building[] = [];
-  const split = (x: number, y: number, w: number, h: number, depth: number) => {
+  const split = (x: number, y: number, w: number, h: number, depth: number): Cut<Building> => {
     const block = district.block ?? DEFAULT_BLOCK;
     if (depth > 11 || (w < block.leaf && h < block.leaf && rng() < block.stop) || (w < block.min && h < block.min)) {
       const inset = range(rng, block.inset[0], block.inset[1]);
@@ -93,21 +95,20 @@ function plates(rng: Rng, district: District): Building[] {
         rng() < PENTHOUSE_SHARE
           ? { x: bx + bw * range(rng, 0.15, 0.4), y: by + bh * range(rng, 0.15, 0.4), w: bw * range(rng, 0.3, 0.45), h: bh * range(rng, 0.3, 0.45), tint: pickOne(rng, district.deck.tints) }
           : null;
-      out.push({ x: bx, y: by, w: bw, h: bh, tint, inner });
-      return;
+      const leaf = { x: bx, y: by, w: bw, h: bh, tint, inner };
+      out.push(leaf);
+      return { leaf };
     }
     if (w > h) {
       const cut = Math.round(range(rng, 0.3, 0.7) * w);
-      split(x, y, cut, h, depth + 1);
-      split(x + cut, y, w - cut, h, depth + 1);
+      return { axis: "x", at: x + cut, lo: split(x, y, cut, h, depth + 1), hi: split(x + cut, y, w - cut, h, depth + 1) };
     } else {
       const cut = Math.round(range(rng, 0.3, 0.7) * h);
-      split(x, y, w, cut, depth + 1);
-      split(x, y + cut, w, h - cut, depth + 1);
+      return { axis: "y", at: y + cut, lo: split(x, y, w, cut, depth + 1), hi: split(x, y + cut, w, h - cut, depth + 1) };
     }
   };
-  split(-MARGIN, -MARGIN, WORLD.width + MARGIN * 2, WORLD.height + MARGIN * 2, 0);
-  return out;
+  const tree = split(-MARGIN, -MARGIN, WORLD.width + MARGIN * 2, WORLD.height + MARGIN * 2, 0);
+  return { list: out, tree };
 }
 
 function roofDetails(rng: Rng, field: Field, list: Plate[]): { roofLines: number[]; skylights: Plate[] } {
@@ -243,7 +244,7 @@ export function buildLayout(track: Track, name: string, district: District): Lay
   const field = buildField(track);
   const clutterKinds: ClutterKind[] = ["ac", "ac", "vent", "vent", "block", "dish"];
   const { pylons, cables } = district.props.pylons ? pylonLine(track, field, district.props.crossCables) : { pylons: [], cables: [] };
-  const plateList = plates(rng, district);
+  const { list: plateList, tree } = plates(rng, district);
   if (district.props.crossCables) {
     for (let k = 0; k < pylons.length; k++) {
       const a = pylons[k]!;
@@ -261,6 +262,7 @@ export function buildLayout(track: Track, name: string, district: District): Lay
   }
   return {
     plates: plateList,
+    blocks: tree,
     ...roofDetails(rng, field, plateList),
     yards: yards(rng, track, field, district.props.yards),
     lamps: lamps(track, field, district),
