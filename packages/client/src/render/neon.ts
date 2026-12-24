@@ -30,10 +30,3 @@ export function neonStroke(g: Graphics, shape: (g: Graphics) => unknown, style: 
   shape(g);
   return g.stroke(coreStyle(style));
 }
-
-export function drawCarCore(g: Graphics, length: number, width: number): Graphics {
-  const hl = length / 2;
-  const hw = width / 2;
-  g.roundRect(-hl, -hw, length, width, 6).stroke({ width: 1.1, color: 0xffffff, alpha: CORE.alpha });
-  return g.moveTo(hl - 13, -hw + 3).lineTo(hl - 9, 0).lineTo(hl - 13, hw - 3).stroke({ width: 1, color: 0xffffff, alpha: CORE.alpha, join: "round" });
-}

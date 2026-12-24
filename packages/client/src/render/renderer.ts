@@ -7,6 +7,9 @@ import { createBloomSwell, impactSwell } from "./bloom-swell";
 import { createBoostFx } from "./boost-fx";
 import { drawHologram } from "./hologram";
 import { drawBridgeDecks, drawBridgeShadows } from "./bridge";
+import { CAR_LENGTH, CAR_WIDTH, createGarage, type CarBody } from "./car-art";
+import { createLightTrails } from "./light-trails";
+import { stackLabels, type LabelBox } from "./labels";
 import { createContactTracker } from "./contacts";
 import { createExplosions } from "./explosions";
 import { FALL_POP } from "./explosion-math";
@@ -20,7 +23,7 @@ import { createPostFx } from "./postfx";
 import { createScenery } from "./scenery";
 import { createWeather } from "./weather";
 import { createWarpGrid, WARP } from "./warp-grid";
-import { coreColor, drawCarCore, neonStroke } from "./neon";
+import { neonStroke } from "./neon";
 import { HAZARD_COLORS, LIGHT, UI } from "./palette";
 import { drawSlipstream } from "./slipstream";
 import { grainTexture } from "./textures";
@@ -31,8 +34,6 @@ const TRAIL_LIFE = 1.4;
 const TRAIL_STEP = 7;
 const TRAIL_BUCKETS = 6;
 const HAZARD_FADE = 0.6;
-const CAR_LENGTH = 40;
-const CAR_WIDTH = 20;
 const ICE_RING = 38;
 const GROUND_MARGIN = 3000;
 const DEFAULT_EDGES: readonly [number, number] = [UI.edgeLeft, UI.edgeRight];
@@ -55,8 +56,10 @@ interface CarTrails {
 
 interface CarSprite {
   root: Container;
-  body: Graphics;
-  core: Graphics;
+  body: CarBody;
+  angle: number;
+  lean: number;
+  lift: number;
   ice: Graphics;
   tail: Graphics;
   you: Graphics;
@@ -168,15 +171,6 @@ function dashedCircle(g: Graphics, x: number, y: number, r: number, phase: numbe
   }
 }
 
-function drawCarBody(g: Graphics) {
-  const hl = CAR_LENGTH / 2;
-  const hw = CAR_WIDTH / 2;
-  g.roundRect(-hl, -hw, CAR_LENGTH, CAR_WIDTH, 6).fill({ color: 0xffffff, alpha: 0.18 }).stroke({ width: 3, color: 0xffffff });
-  g.moveTo(hl - 13, -hw + 3).lineTo(hl - 9, 0).lineTo(hl - 13, hw - 3).stroke({ width: 2.5, color: 0xffffff, join: "round" });
-  g.moveTo(-hl + 5, -hw + 4).lineTo(-hl + 5, hw - 4).stroke({ width: 2, color: 0xffffff, alpha: 0.7 });
-  g.circle(hl - 2, -hw + 4, 2.2).circle(hl - 2, hw - 4, 2.2).fill({ color: 0xffffff });
-}
-
 function drawIce(g: Graphics) {
   g.circle(0, 0, ICE_RING).fill({ color: UI.ice, alpha: 0.18 }).stroke({ width: 3, color: UI.ice, alpha: 0.9 });
   for (let i = 0; i < 6; i++) {
@@ -244,7 +238,10 @@ export function createRenderer(app: Application): Renderer {
   fxLayer.addChildAt(reflections.view, 0);
   const explosions = createExplosions();
   fxLayer.addChild(explosions.view);
-  const falls = createFallLayer(drawCarBody, (x, y, color) => {
+  const garage = createGarage();
+  const lightTrails = createLightTrails();
+  fxLayer.addChildAt(lightTrails.view, fxLayer.getChildIndex(slipstreamG));
+  const falls = createFallLayer((color) => garage.build(color).view, (x, y, color) => {
     explosions.explode(x, y, color, FALL_POP);
     warp.shockwave(x, y, -FALL_POP);
     swell.kick(FALL_POP);
@@ -257,6 +254,7 @@ export function createRenderer(app: Application): Renderer {
   fxLayer.addChildAt(bridgeDeck, fxLayer.getChildIndex(carsLayer) + 1);
   fxLayer.addChildAt(dangerG, fxLayer.getChildIndex(bridgeDeck) + 1);
   fxLayer.addChildAt(upperCars, fxLayer.getChildIndex(dangerG) + 1);
+  fxLayer.addChildAt(lightTrails.upperView, fxLayer.getChildIndex(upperCars));
   fxRoot.addChild(fxLayer);
   const weather = createWeather();
   root.addChild(litLayer, lighting.view, fxRoot, weather.view, labelLayer, letterbox);
@@ -309,21 +307,19 @@ export function createRenderer(app: Application): Renderer {
     let sprite = cars.get(car.id);
     if (!sprite) {
       const spriteRoot = new Container();
-      const body = new Graphics();
-      drawCarBody(body);
-      const core = drawCarCore(new Graphics(), CAR_LENGTH, CAR_WIDTH);
+      const body = garage.build(car.color);
       const ice = new Graphics();
       drawIce(ice);
       const tail = new Graphics();
       drawTailLamps(tail);
       const you = new Graphics();
       drawYou(you);
-      spriteRoot.addChild(ice, body, core, tail, you);
+      spriteRoot.addChild(ice, body.view, tail, you);
       carsLayer.addChild(spriteRoot);
       const label = new Text({ text: car.name, style: { fontFamily: "ui-monospace, Menlo, monospace", fontSize: 15, fill: car.color, fontWeight: "600" } });
       label.anchor.set(0.5, 1);
       labelLayer.addChild(label);
-      sprite = { root: spriteRoot, body, core, ice, tail, you, label, color: car.color, name: car.name };
+      sprite = { root: spriteRoot, body, angle: car.angle, lean: 0, lift: 0, ice, tail, you, label, color: car.color, name: car.name };
       cars.set(car.id, sprite);
     }
     if (sprite.name !== car.name) {
@@ -332,13 +328,15 @@ export function createRenderer(app: Application): Renderer {
     }
     if (sprite.color !== car.color) {
       sprite.label.style.fill = car.color;
+      sprite.body.paint(car.color);
       sprite.color = car.color;
     }
     return sprite;
   };
 
-  const updateCars = (views: CarView[], t: number) => {
+  const updateCars = (views: CarView[], t: number, dt: number) => {
     const seen = new Set<string>();
+    const boxes: LabelBox[] = [];
     const ui = camera.scale;
     for (const car of views) {
       seen.add(car.id);
@@ -350,11 +348,12 @@ export function createRenderer(app: Application): Renderer {
       const layer = car.upper ? upperCars : carsLayer;
       if (sprite.root.parent !== layer) layer.addChild(sprite.root);
       sprite.root.position.set(car.x, car.y);
-      sprite.body.rotation = car.angle;
-      sprite.body.tint = car.frozen ? UI.ice : car.color;
-      sprite.body.alpha = car.frozen ? 0.85 : 1;
-      sprite.core.rotation = car.angle;
-      sprite.core.tint = coreColor(car.frozen ? UI.ice : car.color);
+      sprite.body.view.rotation = car.angle;
+      sprite.body.view.tint = car.frozen ? UI.ice : 0xffffff;
+      const turn = dt > 0 ? Math.atan2(Math.sin(car.angle - sprite.angle), Math.cos(car.angle - sprite.angle)) / dt : 0;
+      sprite.angle = car.angle;
+      sprite.lean += (Math.max(-1, Math.min(1, (-turn * car.speed) / 1600)) - sprite.lean) * Math.min(1, dt * 9);
+      sprite.body.lean(sprite.lean);
       sprite.ice.visible = car.frozen;
       sprite.tail.visible = !car.frozen;
       sprite.tail.rotation = car.angle;
@@ -365,7 +364,13 @@ export function createRenderer(app: Application): Renderer {
       sprite.you.scale.set(ui);
       sprite.you.position.set(0, -(30 + 4 * Math.sin(t * 5)) * ui);
       sprite.label.scale.set(ui);
-      sprite.label.position.set(car.x, car.y - (car.isYou ? 44 : 26) * ui);
+      boxes.push({ id: car.id, x: car.x, y: car.y - (car.isYou ? 44 : 26) * ui, w: sprite.label.width + 6 * ui, h: 15 * ui, first: car.isYou });
+    }
+    const lifts = stackLabels(boxes);
+    for (const box of boxes) {
+      const sprite = cars.get(box.id)!;
+      sprite.lift += (lifts.get(box.id)! - sprite.lift) * Math.min(1, dt * 18);
+      sprite.label.position.set(box.x, box.y - sprite.lift);
     }
     for (const [id, sprite] of cars) {
       if (seen.has(id)) continue;
@@ -572,7 +577,8 @@ export function createRenderer(app: Application): Renderer {
 
       updateTrails(frame.cars, t);
       boostFx.update(frame.cars, t, dt);
-      updateCars(frame.cars, t);
+      updateCars(frame.cars, t, dt);
+      lightTrails.update(frame.cars, t);
       glitch.world({ dt, t, camera, zoom: fit.base / camera.scale, screen: { w: fit.sw, h: fit.sh }, locate: (id) => carsById.get(id) });
       const corrupt = glitch.leader(frame.cars, frame.track, frame.dangerLine, dt);
       for (const [id, sprite] of cars) sprite.label.text = id === corrupt?.id ? corrupt.text : sprite.name;
@@ -667,6 +673,7 @@ export function createRenderer(app: Application): Renderer {
       lighting.destroy();
       reflections.destroy();
       boostFx.destroy();
+      garage.destroy();
       warp.destroy();
       explosions.destroy();
       root.destroy({ children: true });
