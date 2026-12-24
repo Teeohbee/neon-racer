@@ -278,7 +278,8 @@ export function createScenery(layers: SceneryLayers): Scenery {
     for (const l of layout.lamps) {
       const c = Math.cos(l.angle);
       const s = Math.sin(l.angle);
-      heads.moveTo(l.x - s * 9, l.y + c * 9).lineTo(l.x + s * 9, l.y - c * 9).stroke({ width: 5, color: l.color, alpha: 0.85, cap: "round" });
+      heads.circle(l.x, l.y, 15).fill({ color: l.color, alpha: 0.1 });
+      heads.moveTo(l.x - s * 3, l.y + c * 3).lineTo(l.x + s * 3, l.y - c * 3).stroke({ width: 8, color: l.color, alpha: 0.75, cap: "round" });
     }
     lamps.addChild(heads);
     const blinkers = new Container();

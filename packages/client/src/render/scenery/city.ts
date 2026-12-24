@@ -95,6 +95,13 @@ void main() {
     vec2 inCell = fract(uv / 34.0);
     float plant = step(0.8, n) * step(18.0, rim) * step(0.16, min(inCell.x, inCell.y)) * step(max(inCell.x, inCell.y), 0.84);
     color = vTint * (0.36 + 1.05 * light + vHeight * 0.7) * (0.92 + 0.12 * n);
+    vec2 bays = max(vec2(1.0), floor(size / 130.0));
+    vec2 bay = uv / size * bays;
+    vec2 seam = min(fract(bay), 1.0 - fract(bay)) * size / bays;
+    color *= 0.8 + 0.4 * hash(floor(bay) + seed * 41.0);
+    color *= 1.0 - 0.4 * (1.0 - smoothstep(1.0, 3.0, min(seam.x, seam.y)));
+    float ribbed = step(0.62, hash(floor(bay) * 3.1 + seed * 23.0));
+    color *= 1.0 - 0.22 * ribbed * smoothstep(0.35, 0.65, abs(fract(uv.x / 14.0) * 2.0 - 1.0));
     color = mix(color, color * 1.55 + 0.012, plant);
     color *= mix(1.0, 0.62, plant * step(0.6, inCell.y));
     float parapet = 1.0 - smoothstep(5.0, 7.0, rim);
@@ -189,6 +196,13 @@ fn mainFragment(in: Out) -> @location(0) vec4<f32> {
     let c = fract(uv / 34.0);
     let plant = step(0.8, n) * step(18.0, rim) * step(0.16, min(c.x, c.y)) * step(max(c.x, c.y), 0.84);
     color = in.tint * (0.36 + 1.05 * light + in.height * 0.7) * (0.92 + 0.12 * n);
+    let bays = max(vec2<f32>(1.0), floor(size / 130.0));
+    let bay = uv / size * bays;
+    let seam = min(fract(bay), 1.0 - fract(bay)) * size / bays;
+    color = color * (0.8 + 0.4 * hash(floor(bay) + seed * 41.0));
+    color = color * (1.0 - 0.4 * (1.0 - smoothstep(1.0, 3.0, min(seam.x, seam.y))));
+    let ribbed = step(0.62, hash(floor(bay) * 3.1 + seed * 23.0));
+    color = color * (1.0 - 0.22 * ribbed * smoothstep(0.35, 0.65, abs(fract(uv.x / 14.0) * 2.0 - 1.0)));
     color = mix(color, color * 1.55 + 0.012, plant);
     color = color * mix(1.0, 0.62, plant * step(0.6, c.y));
     color = color + in.tint * (1.0 - smoothstep(5.0, 7.0, rim)) * 0.4;
