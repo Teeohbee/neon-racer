@@ -37,6 +37,7 @@ const TRAIL_LIFE = 1.4;
 const TRAIL_STEP = 7;
 const TRAIL_BUCKETS = 6;
 const HAZARD_FADE = 0.6;
+const SLAM = 0.4;
 const ICE_RING = 38;
 const GROUND_MARGIN = 3000;
 const DEFAULT_EDGES: readonly [number, number] = [UI.edgeLeft, UI.edgeRight];
@@ -283,6 +284,8 @@ export function createRenderer(app: Application): Renderer {
   const cars = new Map<string, CarSprite>();
   const trails = new Map<string, CarTrails>();
   const boosting = new Set<string>();
+  const arming = new Set<number>();
+  let slams: { x: number; y: number; radius: number; color: number; age: number }[] = [];
   let sparks: Spark[] = [];
   let currentTrack: Track | null = null;
   let currentEdges: readonly [number, number] = DEFAULT_EDGES;
@@ -555,6 +558,35 @@ export function createRenderer(app: Application): Renderer {
     lighting.flash(car.x, car.y, LIGHT.boost, 0.9);
   };
 
+  /** A hazard turning solid lands with a thump. */
+  const slam = (h: Hazard) => {
+    const color = HAZARD_COLORS[h.kind];
+    slams.push({ x: h.x, y: h.y, radius: h.radius, color, age: 0 });
+    lighting.flash(h.x, h.y, color, 1.1);
+    warp.shockwave(h.x, h.y, 0.5);
+    for (let i = 0; i < 22; i++) {
+      const a = (i / 22) * Math.PI * 2;
+      const speed = 160 + Math.random() * 260;
+      const max = 0.2 + Math.random() * 0.25;
+      sparks.push({ x: h.x + Math.cos(a) * h.radius, y: h.y + Math.sin(a) * h.radius, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, life: max, max, color });
+    }
+  };
+
+  const updateSlams = (hazards: readonly Hazard[], now: number, dt: number) => {
+    const present = new Set(hazards.map((h) => h.id));
+    for (const h of hazards) {
+      if (now < h.armsAt) arming.add(h.id);
+      else if (arming.delete(h.id) && !h.targetId) slam(h);
+    }
+    for (const id of arming) if (!present.has(id)) arming.delete(id);
+    slams = slams.filter((p) => (p.age += dt) < SLAM);
+    for (const p of slams) {
+      const k = p.age / SLAM;
+      hazardG.circle(p.x, p.y, p.radius).fill({ color: 0xffffff, alpha: 0.55 * (1 - k) ** 3 });
+      neonStroke(hazardG, (g) => g.circle(p.x, p.y, p.radius * (1 + 0.4 * (1 - (1 - k) ** 3))), { width: 14 * (1 - k) + 1, color: p.color, alpha: (1 - k) ** 1.5 });
+    }
+  };
+
   const updateLaunches = (views: CarView[]) => {
     for (const car of views) {
       const on = car.alive && car.boosting && !car.frozen;
@@ -617,6 +649,7 @@ export function createRenderer(app: Application): Renderer {
       hazardG.clear();
       hazardZoneG.clear();
       for (const h of frame.hazards) drawHazard(h, frame.now, carsById);
+      updateSlams(frame.hazards, frame.now, dt);
 
       lastCars = frame.cars;
       updateTrails(frame.cars, t);
