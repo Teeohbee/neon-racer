@@ -1,11 +1,11 @@
 import { h } from "../dom";
+import { reducedMotion } from "../render/motion";
 import { dismissDialogs } from "./notice";
 import { SWAP_AT, TEAR_MS, tearBands } from "./tear";
 import "../ui/transition.css";
 
 let queue: Promise<void> = Promise.resolve();
 
-const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
 
 export function glitchSwap(swap: () => void): Promise<void> {

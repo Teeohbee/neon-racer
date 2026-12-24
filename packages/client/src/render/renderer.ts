@@ -23,8 +23,10 @@ import { createPostFx } from "./postfx";
 import { createScenery } from "./scenery";
 import { createWeather } from "./weather";
 import { createWarpGrid, WARP } from "./warp-grid";
+import { reducedMotion } from "./motion";
 import { neonStroke } from "./neon";
 import { HAZARD_COLORS, LIGHT, UI } from "./palette";
+import { createRefraction } from "./refraction";
 import { drawSlipstream } from "./slipstream";
 import { grainTexture } from "./textures";
 import { viewRect } from "../view-rect";
@@ -267,7 +269,9 @@ export function createRenderer(app: Application): Renderer {
   const weather = createWeather();
   root.addChild(litLayer, lighting.view, bloom.view, weather.view, labelLayer, letterbox);
   app.stage.addChild(root);
-  const postfx = createPostFx(root, glitch);
+  const refraction = createRefraction();
+  const still = reducedMotion();
+  const postfx = createPostFx(root, glitch, refraction);
   root.addChildAt(postfx.vignette, root.getChildIndex(letterbox));
   root.addChildAt(glitch.card, root.getChildIndex(letterbox));
   labelLayer.addChild(glitch.glyphs);
@@ -560,7 +564,7 @@ export function createRenderer(app: Application): Renderer {
       swell.update(dt);
       if (halted) return;
 
-      camera = shakeCamera(frame.camera, jolt.trauma, t);
+      camera = shakeCamera(frame.camera, still ? 0 : jolt.trauma, t);
       updateLetterbox(fit);
       applyCamera(fit);
 
@@ -616,6 +620,8 @@ export function createRenderer(app: Application): Renderer {
         extraLights.push({ x: camera.x + (f.x - fit.sw / 2) / zoom, y: camera.y + (f.y - fit.sh / 2) / zoom, size: 1400 * camera.scale, color: f.color, alpha: 0.55 * f.alpha });
       }
       reflections.update({ wet: !frame.sketch && scenery.weather()?.rain === true, track: frame.track, edges, cars: frame.cars, lights: extraLights, brakeOf: lighting.brakeOf, t });
+      const zoomNow = fit.base / camera.scale;
+      refraction.update(dt, zoomNow, (x, y) => [fit.sw / 2 + (x - camera.x) * zoomNow, fit.sh / 2 + (y - camera.y) * zoomNow]);
       postfx.update({ w: fit.sw, h: fit.sh }, { x: fit.vx, y: fit.vy, w: fit.vw, h: fit.vh }, dt);
       lighting.update({ edges, ambient: scenery.ambient(), extra: extraLights, dangerLine: frame.dangerLine ?? null, t, camera, base: fit.base, sw: fit.sw, sh: fit.sh, track: frame.track, cars: frame.cars, hazards: frame.hazards, now: frame.now, aim: frame.aim ?? frame.aims?.[0], bright: frame.sketch !== undefined, dt });
       bloom.render(fit.sw, fit.sh);
@@ -643,6 +649,7 @@ export function createRenderer(app: Application): Renderer {
       const car = lastCars.find((c) => c.color === color && Math.hypot(c.x - x, c.y - y) < 200);
       const speed = car?.speed ?? 0;
       explosions.explode({ x, y, color, vx: Math.cos(car?.angle ?? 0) * speed, vy: Math.sin(car?.angle ?? 0) * speed, upper: car?.upper });
+      if (!still) refraction.add(x, y, 1);
       warp.shockwave(x, y, 1);
       swell.kick(1);
       lighting.flash(x, y, color, 2.2);
@@ -681,6 +688,7 @@ export function createRenderer(app: Application): Renderer {
     destroy() {
       app.stage.removeChild(root);
       postfx.destroy();
+      refraction.destroy();
       glitch.destroy();
       bloom.destroy();
       scenery.destroy();
