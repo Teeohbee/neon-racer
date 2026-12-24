@@ -244,7 +244,7 @@ export function startLocalPlay(app: Application, ui: HTMLElement, opts: LocalPla
         const car = snaps.latest()?.cars.find((c) => c.id === event.id);
         const color = playerColor(player(event.id)?.color ?? 0);
         if (car && event.reason === "fell") renderer.fall({ ...car, color });
-        else if (car) renderer.explode(car.x, car.y, color);
+        else if (car) renderer.explode(car.x, car.y, color, event.reason === "line" ? "line" : undefined);
         if (car) renderer.impact(car.x, car.y, IMPACT.eliminated);
         audio.sfx.eliminated(event.reason, { you: false, pan: car && heard ? screenPan(car, heard.camera) : 0 });
         if (isSeat(event.id)) stream.alert(`${nameOf(event.id)} is out - aim with the stick, A drops a hazard, L1/R1 switch, d-pad emotes`);

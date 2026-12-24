@@ -11,6 +11,7 @@ import { CAR_LENGTH, CAR_WIDTH, createGarage, type CarBody } from "./car-art";
 import { createLightTrails } from "./light-trails";
 import { stackLabels, type LabelBox } from "./labels";
 import { createContactTracker } from "./contacts";
+import { createDissolve } from "./dissolve";
 import { createExplosions } from "./explosions";
 import { FALL_POP } from "./explosion-math";
 import { createFallLayer } from "./fall-layer";
@@ -244,7 +245,8 @@ export function createRenderer(app: Application): Renderer {
   const fireLayer = new Container();
   const upperFireLayer = new Container();
   const explosions = createExplosions({ ground: scorchLayer, fire: fireLayer, upperFire: upperFireLayer });
-  fxLayer.addChild(explosions.view);
+  const dissolve = createDissolve();
+  fxLayer.addChild(explosions.view, dissolve.view);
   const lightTrails = createLightTrails();
   fxLayer.addChildAt(lightTrails.view, fxLayer.getChildIndex(slipstreamG));
   const falls = createFallLayer((color) => garage.build(color).view, (x, y, color) => {
@@ -670,6 +672,7 @@ export function createRenderer(app: Application): Renderer {
       for (const c of contacts.impacts) impactAt(c.x, c.y, c.strength);
       updateSparks(dt);
       explosions.update(dt);
+      dissolve.update(dt, t);
       falls.update(dt);
       grid.visible = !scenery.active;
       warp.update(camera, frame.cars, dt);
@@ -708,10 +711,11 @@ export function createRenderer(app: Application): Renderer {
       lighting.flash(x, y, color);
     },
 
-    explode(x: number, y: number, color: number) {
+    explode(x: number, y: number, color: number, by?: "line") {
       const car = lastCars.find((c) => c.color === color && Math.hypot(c.x - x, c.y - y) < 200);
       const speed = car?.speed ?? 0;
       explosions.explode({ x, y, color, vx: Math.cos(car?.angle ?? 0) * speed, vy: Math.sin(car?.angle ?? 0) * speed, upper: car?.upper });
+      if (by === "line") dissolve.add(x, y, color, car?.angle ?? 0);
       if (!still) refraction.add(x, y, 1);
       warp.shockwave(x, y, 1);
       swell.kick(1);

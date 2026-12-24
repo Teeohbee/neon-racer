@@ -54,7 +54,8 @@ export interface Renderer {
   render(frame: FrameView): void;
   screenToWorld(px: number, py: number): Point;
   burst(x: number, y: number, color: number): void;
-  explode(x: number, y: number, color: number): void;
+  /** `by` the line, the car also breaks up into the line's red blocks. */
+  explode(x: number, y: number, color: number, by?: "line"): void;
   impact(x: number, y: number, strength: number): void;
   shockwave(x: number, y: number, strength: number): void;
   fall(car: FallStart): void;
