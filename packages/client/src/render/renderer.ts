@@ -1,8 +1,8 @@
-import { Application, Container, Graphics, Rectangle, Text, TilingSprite } from "pixi.js";
-import { AdvancedBloomFilter } from "pixi-filters";
+import { Application, Container, Graphics, Text, TilingSprite } from "pixi.js";
 import { pointAt, TRACK_WIDTH, VIEW, WORLD, type Camera, type Hazard, type Point, type Track } from "@neon/sim";
 import { flat, offsetLoop } from "./geometry";
 import { chevronAlpha, CHEVRONS, drawBoostChevrons, drawDangerLine, drawTrackEdges, drawTrackSurface, drawVoid } from "./features";
+import { createBloom } from "./bloom";
 import { createBloomSwell, impactSwell } from "./bloom-swell";
 import { createBoostFx } from "./boost-fx";
 import { drawHologram } from "./hologram";
@@ -198,10 +198,8 @@ export function createRenderer(app: Application): Renderer {
   const labelLayer = new Container();
   const letterbox = new Graphics();
 
-  const bloom = new AdvancedBloomFilter({ threshold: 0.3, bloomScale: 1.25, brightness: 1, blur: 5, quality: 4 });
-  fxRoot.filters = [bloom];
-  const swell = createBloomSwell(bloom);
-  fxRoot.filterArea = new Rectangle(0, 0, app.screen.width, app.screen.height);
+  const bloom = createBloom(app, fxRoot);
+  const swell = createBloomSwell(bloom.levels);
 
   const grid = new Graphics();
   drawGrid(grid);
@@ -257,7 +255,7 @@ export function createRenderer(app: Application): Renderer {
   fxLayer.addChildAt(lightTrails.upperView, fxLayer.getChildIndex(upperCars));
   fxRoot.addChild(fxLayer);
   const weather = createWeather();
-  root.addChild(litLayer, lighting.view, fxRoot, weather.view, labelLayer, letterbox);
+  root.addChild(litLayer, lighting.view, bloom.view, weather.view, labelLayer, letterbox);
   app.stage.addChild(root);
   const postfx = createPostFx(root, glitch);
   root.addChildAt(postfx.vignette, root.getChildIndex(letterbox));
@@ -294,7 +292,6 @@ export function createRenderer(app: Application): Renderer {
     const key = `${fit.sw}x${fit.sh}`;
     if (key === lastFitKey) return;
     lastFitKey = key;
-    fxRoot.filterArea = new Rectangle(0, 0, fit.sw, fit.sh);
     letterbox.clear();
     const { vx, vy, vw, vh, sw, sh } = fit;
     if (vy > 0) letterbox.rect(0, 0, sw, vy).rect(0, vy + vh, sw, sh - vy - vh);
@@ -605,6 +602,7 @@ export function createRenderer(app: Application): Renderer {
       reflections.update({ wet: !frame.sketch && scenery.weather()?.rain === true, track: frame.track, edges, cars: frame.cars, lights: extraLights, brakeOf: lighting.brakeOf, t });
       postfx.update({ w: fit.sw, h: fit.sh }, { x: fit.vx, y: fit.vy, w: fit.vw, h: fit.vh }, dt);
       lighting.update({ edges, ambient: scenery.ambient(), extra: extraLights, dangerLine: frame.dangerLine ?? null, t, camera, base: fit.base, sw: fit.sw, sh: fit.sh, track: frame.track, cars: frame.cars, hazards: frame.hazards, now: frame.now, aim: frame.aim ?? frame.aims?.[0], bright: frame.sketch !== undefined, dt });
+      bloom.render(fit.sw, fit.sh);
       jolt = release(jolt);
     },
 
@@ -666,7 +664,6 @@ export function createRenderer(app: Application): Renderer {
       app.stage.removeChild(root);
       postfx.destroy();
       glitch.destroy();
-      fxRoot.filters = [];
       bloom.destroy();
       scenery.destroy();
       weather.destroy();
@@ -677,6 +674,7 @@ export function createRenderer(app: Application): Renderer {
       warp.destroy();
       explosions.destroy();
       root.destroy({ children: true });
+      fxRoot.destroy({ children: true });
       grainTex.destroy(true);
       cars.clear();
       trails.clear();

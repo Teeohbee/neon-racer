@@ -47,7 +47,7 @@ export const FEATURE = {
   dropStripe: 0xffaa00,
   boost: 0xffd23a,
   boostCore: 0xffffff,
-  boostBase: 0xfff0a0,
+  boostBase: 0xffc81e,
   danger: 0xff1a3a,
   dangerCore: 0xffe0e6,
 };

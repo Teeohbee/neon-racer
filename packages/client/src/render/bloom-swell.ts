@@ -1,6 +1,6 @@
-import type { AdvancedBloomFilter } from "pixi-filters";
+import type { BloomLevels } from "./bloom";
 
-export const SWELL = { attack: 0.05, release: 0.4, scale: 1.4, brightness: 0.35, threshold: 0.12, impactFrom: 0.5, off: 0.002 };
+export const SWELL = { attack: 0.05, release: 0.4, scale: 1.4, threshold: 0.12, impactFrom: 0.5, off: 0.002 };
 
 const clamp01 = (v: number) => (Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0);
 
@@ -18,8 +18,8 @@ export function stepLevel(level: number, target: number, dt: number): number {
   return target + (level - target) * Math.exp(-dt / SWELL.attack);
 }
 
-export function createBloomSwell(bloom: AdvancedBloomFilter) {
-  const base = { bloomScale: bloom.bloomScale, brightness: bloom.brightness, threshold: bloom.threshold };
+export function createBloomSwell(bloom: BloomLevels) {
+  const base = { bloomScale: bloom.bloomScale, threshold: bloom.threshold };
   let target = 0;
   let level = 0;
 
@@ -32,7 +32,6 @@ export function createBloomSwell(bloom: AdvancedBloomFilter) {
       level = stepLevel(level, target, dt);
       target = stepTarget(target, dt);
       bloom.bloomScale = base.bloomScale + SWELL.scale * level;
-      bloom.brightness = base.brightness + SWELL.brightness * level;
       bloom.threshold = base.threshold - SWELL.threshold * level;
     },
   };

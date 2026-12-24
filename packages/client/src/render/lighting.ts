@@ -9,6 +9,8 @@ const RESOLUTION = 0.5;
 const FLASH_LIFE = 0.45;
 const HAZARD_FADE = 0.6;
 const SPILL_STEPS = 9;
+const WASH = { every: 4, size: 640, out: 170, alpha: 0.15 };
+const AMBIENT_LIFT = 1.3;
 
 interface Flash {
   x: number;
@@ -70,6 +72,28 @@ function drawEdgeSpill(g: Graphics, track: Track, neon: readonly [number, number
   }
 }
 
+/** Neon light falling on the city beside the road. Centred outside the road, so the two sides don't mix to grey on it. */
+function placeWash(wash: Container, soft: Texture, track: Track, neon: readonly [number, number]) {
+  for (const s of wash.removeChildren()) s.destroy();
+  const points = trackPoints(track);
+  [-1, 1].forEach((side, k) => {
+    const line = offsetLoop(points, side * (TRACK_WIDTH / 2 + WASH.out));
+    for (const run of edgeRuns(track)) {
+      for (const i of run.indices) {
+        if (i % WASH.every) continue;
+        const s = new Sprite(soft);
+        s.anchor.set(0.5);
+        s.position.set(line[i * 2]!, line[i * 2 + 1]!);
+        s.scale.set(WASH.size / soft.width);
+        s.tint = run.drop ? LIGHT.drop : neon[k]!;
+        s.alpha = WASH.alpha;
+        s.blendMode = "add";
+        wash.addChild(s);
+      }
+    }
+  });
+}
+
 export function createLighting(app: Application): Lighting {
   const soft = softLightTexture();
   const cone = coneLightTexture();
@@ -83,7 +107,8 @@ export function createLighting(app: Application): Lighting {
   const spill = new Graphics();
   spill.blendMode = "add";
   const dynamic = new Container();
-  world.addChild(spill, dynamic);
+  const wash = new Container();
+  world.addChild(wash, spill, dynamic);
 
   const pool: Sprite[] = [];
   let used = 0;
@@ -185,8 +210,13 @@ export function createLighting(app: Application): Lighting {
       if (frame.track !== currentTrack || frame.edges !== currentEdges) {
         currentTrack = frame.track;
         currentEdges = frame.edges;
-        if (currentTrack) drawEdgeSpill(spill, currentTrack, currentEdges);
-        else spill.clear();
+        if (currentTrack) {
+          drawEdgeSpill(spill, currentTrack, currentEdges);
+          placeWash(wash, soft, currentTrack, currentEdges);
+        } else {
+          spill.clear();
+          for (const s of wash.removeChildren()) s.destroy();
+        }
       }
 
       used = 0;
@@ -223,9 +253,7 @@ export function createLighting(app: Application): Lighting {
       for (let i = used; i < pool.length; i++) pool[i]!.visible = false;
 
       const amb = frame.bright ? bright : frame.ambient !== null ? toRgb(frame.ambient) : ambient;
-      clearColor[0] = amb[0];
-      clearColor[1] = amb[1];
-      clearColor[2] = amb[2];
+      for (let i = 0; i < 3; i++) clearColor[i] = Math.min(1, amb[i]! * (frame.bright ? 1 : AMBIENT_LIFT));
       app.renderer.render({ container: root, target: rt, clear: true, clearColor });
     },
 
