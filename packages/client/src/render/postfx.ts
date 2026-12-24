@@ -2,7 +2,6 @@ import { Container, Filter, GlProgram, GpuProgram, Rectangle } from "pixi.js";
 import { RGBSplitFilter, vertex, wgslVertex } from "pixi-filters";
 import { display } from "../display";
 import { barrel, kickPulse, overscan, splitOffset, stepPulse } from "./envelopes";
-import type { createRefraction } from "./refraction";
 import { createVignette, type ViewRect } from "./vignette";
 
 const CURVE = 0.07;
@@ -100,7 +99,7 @@ function warpFilter() {
 }
 
 
-export function createPostFx(root: Container, glitch: { filter: Filter; active(): boolean }, waves: ReturnType<typeof createRefraction>) {
+export function createPostFx(root: Container, glitch: { filter: Filter; active(): boolean }) {
   const split = new RGBSplitFilter({ red: [0, 0], green: [0, 0], blue: [0, 0] });
   const warp = warpFilter();
   const vignette = createVignette();
@@ -114,11 +113,10 @@ export function createPostFx(root: Container, glitch: { filter: Filter; active()
 
   const applyChain = () => {
     const filters: Filter[] = [];
-    if (waves.active()) filters.push(waves.filter);
     if (pulse > 0) filters.push(split);
     if (glitch.active()) filters.push(glitch.filter);
     if (crtOn) filters.push(warp);
-    const key = filters.length ? `${waves.active()}${pulse > 0}${glitch.active()}${crtOn}` : "";
+    const key = filters.length ? `${pulse > 0}${glitch.active()}${crtOn}` : "";
     if (key === chain) return;
     chain = key;
     root.filters = filters;

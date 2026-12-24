@@ -47,7 +47,7 @@ export const ringAlpha = (age: number) => {
 
 export const flashAlpha = (age: number) => Math.max(0, 1 - age / RING.flash);
 
-export const FIRE = { life: 0.62, smoke: 1.5, hot: 0xfff3d6, flame: 0xff9a2e, soot: 0x14121c };
+export const FIRE = { life: 0.45, smoke: 1.5, hot: 0xfff3d6, flame: 0xff9a2e, soot: 0x14121c };
 
 /** Fire's colour as it cools: white hot, then flame, then tinged with the car's own colour. */
 export function fireColor(age: number, own: number): number {

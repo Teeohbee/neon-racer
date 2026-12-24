@@ -1,4 +1,4 @@
-import { Application, Container, Graphics, RenderLayer, Text, TilingSprite } from "pixi.js";
+import { Application, Container, Graphics, Rectangle, RenderLayer, Text, TilingSprite } from "pixi.js";
 import { pointAt, SUDDEN_DEATH_AT, TRACK_WIDTH, VIEW, WORLD, type Camera, type Hazard, type Point, type Track } from "@neon/sim";
 import { flat, offsetLoop } from "./geometry";
 import { chevronAlpha, CHEVRONS, drawBoostChevrons, drawDangerLine, drawTrackEdges, drawTrackSurface, drawVoid } from "./features";
@@ -280,14 +280,17 @@ export function createRenderer(app: Application): Renderer {
   root.addChild(litLayer, lighting.view, bloom.view, weather.view, labelLayer, letterbox);
   app.stage.addChild(root);
   const refraction = createRefraction();
+  const bent = new Rectangle();
+  litLayer.filterArea = bent;
   const still = reducedMotion();
-  const postfx = createPostFx(root, glitch, refraction);
+  const postfx = createPostFx(root, glitch);
   root.addChildAt(postfx.vignette, root.getChildIndex(letterbox));
   root.addChildAt(glitch.card, root.getChildIndex(letterbox));
   labelLayer.addChild(glitch.glyphs);
 
   const cars = new Map<string, CarSprite>();
   const trails = new Map<string, CarTrails>();
+  let bending = false;
   const boosting = new Set<string>();
   const arming = new Set<number>();
   let slams: { x: number; y: number; radius: number; color: number; age: number }[] = [];
@@ -695,6 +698,14 @@ export function createRenderer(app: Application): Renderer {
       reflections.update({ wet: !frame.sketch && scenery.weather()?.rain === true, track: frame.track, edges, cars: frame.cars, lights: extraLights, brakeOf: lighting.brakeOf, t });
       const zoomNow = fit.base / camera.scale;
       refraction.update(dt, zoomNow, (x, y) => [fit.sw / 2 + (x - camera.x) * zoomNow, fit.sh / 2 + (y - camera.y) * zoomNow]);
+      bent.x = camera.x - fit.sw / 2 / zoomNow;
+      bent.y = camera.y - fit.sh / 2 / zoomNow;
+      bent.width = fit.sw / zoomNow;
+      bent.height = fit.sh / zoomNow;
+      if (refraction.active() !== bending) {
+        bending = !bending;
+        litLayer.filters = bending ? [refraction.filter] : [];
+      }
       postfx.update({ w: fit.sw, h: fit.sh }, { x: fit.vx, y: fit.vy, w: fit.vw, h: fit.vh }, dt);
       lighting.update({ edges, ambient: scenery.ambient(), extra: extraLights, dangerLine: frame.dangerLine ?? null, sudden, t, camera, base: fit.base, sw: fit.sw, sh: fit.sh, track: frame.track, cars: frame.cars, hazards: frame.hazards, now: frame.now, aim: frame.aim ?? frame.aims?.[0], bright: frame.sketch !== undefined, dt });
       bloom.render(fit.sw, fit.sh);

@@ -97,7 +97,7 @@ fn mainFragment(@builtin(position) position: vec4<f32>, @location(0) uv: vec2<f3
 }
 `;
 
-/** Shockwaves that bend the picture as they pass, like heat haze. */
+/** Shockwaves that bend the city and road surface as they pass. Road edges, the line, cars and names stay straight, because players steer by them. */
 export function createRefraction() {
   const filter = new Filter({
     glProgram: GlProgram.from({ vertex, fragment, name: "shockwave-filter" }),
