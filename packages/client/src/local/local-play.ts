@@ -38,15 +38,18 @@ import { GLITCH } from "../render/glitch-math";
 import { css, playerColor } from "../render/palette";
 import { createRenderer } from "../render/renderer";
 import type { AimView, CarView } from "../render/types";
+import { createDirector } from "../shell/director";
 import { createKeyNav } from "../shell/keynav";
 import { notify } from "../shell/notice";
 import { bindHoverSound } from "../shell/ui-sounds";
+import { createCaption } from "../ui/caption";
 import { countdownLabel, createCountdown } from "../ui/countdown";
 import { EMOTE_GLYPHS, floatEmote } from "../ui/emotes";
 import { formatDelta, formatScore } from "../ui/format";
 import { hazardIcon } from "../ui/hazard-icons";
 import { trackThumbs } from "../ui/lobby-settings";
 import { isLegEnd, matchStandings, tallyLine } from "../ui/match-end";
+import { placeOf } from "../ui/places";
 import { createPodium } from "../ui/podium";
 import { selector } from "../ui/selector";
 import { createStreamHud } from "../ui/stream-hud";
@@ -69,6 +72,7 @@ export interface LocalPlayOptions {
 
 export function startLocalPlay(app: Application, ui: HTMLElement, opts: LocalPlayOptions, onExit: () => void): () => void {
   const renderer = createRenderer(app);
+  const director = createDirector(renderer, "local");
   const snaps = new StepSnaps();
   const follower = new TrackFollower();
   const minimap = createMinimap(ui);
@@ -95,6 +99,7 @@ export function startLocalPlay(app: Application, ui: HTMLElement, opts: LocalPla
   const hazardsSeen = new Map<number, boolean>();
 
   const root = h("div", { class: "online local" });
+  root.dataset.phase = "lobby";
   const top = h("div", { class: "online-top" });
   const topInfo = h("div", { class: "online-top-info" });
   top.append(topInfo, audioWidget.el, displayWidget.el);
@@ -104,6 +109,7 @@ export function startLocalPlay(app: Application, ui: HTMLElement, opts: LocalPla
   const live = { goal: h("span"), sudden: h("div", { class: "sudden" }) };
   root.append(top, center, bottom);
   const countdown = createCountdown(root);
+  const caption = createCaption(root);
   const podium = createPodium(root, { click: audio.sfx.click, reveal: audio.sfx.reveal });
   const stream = createStreamHud(root, top, (id) => shortName(id));
   // The pause menu sits outside the race's root so the root's focus restoring leaves it alone.
@@ -150,7 +156,6 @@ export function startLocalPlay(app: Application, ui: HTMLElement, opts: LocalPla
       case "track":
         track = buildTrack(msg.raw, msg.features);
         trackName = msg.name;
-        notify(`Track: ${msg.name}`);
         snaps.clear();
         break;
       case "snap":
@@ -202,10 +207,14 @@ export function startLocalPlay(app: Application, ui: HTMLElement, opts: LocalPla
       renderer.glitch(GLITCH.phase);
       roundResults = [];
     }
+    director.enter(info.phase);
+    root.dataset.phase = info.phase;
+    if (info.phase === "countdown") caption.show(info.round > 1 ? `Round ${info.round}` : trackName, info.round > 1 ? trackName : placeOf(trackName));
+    else caption.hide();
     stream.phase(info.phase, "HOME");
     if (info.phase === "race") audio.sfx.go();
     if (info.phase !== "countdown") countdown.show(info.phase === "race" ? "GO" : null);
-    if (info.phase === "roundEnd") podium.round(roundWinner && nameOf(roundWinner), roundResults.slice(0, 3).map((r) => entry(r.id, formatDelta(r.delta))));
+    if (info.phase === "roundEnd") podium.round(info.round, roundWinner ? entry(roundWinner, "") : null, roundResults.map((r) => entry(r.id, formatDelta(r.delta))));
     else if (info.phase === "matchEnd") showMatchEnd(info);
     else podium.hide();
     if (info.phase !== "race") audio.danger(0);
@@ -215,13 +224,14 @@ export function startLocalPlay(app: Application, ui: HTMLElement, opts: LocalPla
     renderer.glitch(GLITCH.matchEnd);
     const rules = i.win.kind === "laps" ? `${i.win.laps} laps of ${trackName}` : `First to ${i.win.target} on ${trackName}`;
     const tally = tallyLine(i.players);
+    const replaying = director.filmed();
     const cards = awards.map(({ id, ...a }) => ({ ...a, winner: entry(id, "") }));
     const standings = matchStandings(i, matchWinner).map((s) => entry(s.id, s.score));
     if (i.cup) {
       const title = isLegEnd(i) ? `${shortName(matchWinner)} takes leg ${i.leg}` : `${shortName(cupWinner)} wins the cup!`;
-      podium.match(title, [`Leg ${i.leg} of ${i.cup} · ${rules}`, tally].filter(Boolean).join(" — "), standings, isLegEnd(i) ? [] : cards);
+      podium.match(title, [`Leg ${i.leg} of ${i.cup} · ${rules}`, tally].filter(Boolean).join(". "), standings, isLegEnd(i) ? [] : cards, replaying);
     } else {
-      podium.match(`${shortName(matchWinner)} wins!`, [rules, tally].filter(Boolean).join(" — "), standings, cards);
+      podium.match(`${shortName(matchWinner)} wins!`, [rules, tally].filter(Boolean).join(". "), standings, cards, replaying);
     }
     podium.actions(
       h("button", { class: "big", onclick: () => match.asEverySeat({ t: "rematch", in: true }) }, isLegEnd(i) ? "Next leg" : "Rematch"),
@@ -229,6 +239,8 @@ export function startLocalPlay(app: Application, ui: HTMLElement, opts: LocalPla
       h("button", { onclick: () => exit() }, "Main menu"),
       h("p", { class: "hint pad-prompts" }, padPrompt("a", "Choose")),
     );
+    // Otherwise focus falls on whatever the lobby had last, which could be Main menu.
+    root.querySelector<HTMLElement>(".podium-actions button")?.focus({ preventScroll: true });
   }
 
   function onEvent(event: GameEvent) {
@@ -243,8 +255,8 @@ export function startLocalPlay(app: Application, ui: HTMLElement, opts: LocalPla
       case "eliminated": {
         const car = snaps.latest()?.cars.find((c) => c.id === event.id);
         const color = playerColor(player(event.id)?.color ?? 0);
-        if (car && event.reason === "fell") renderer.fall({ ...car, color });
-        else if (car) renderer.explode(car.x, car.y, color, event.reason === "line" ? "line" : undefined);
+        if (car && event.reason === "fell") director.capture(() => renderer.fall({ ...car, color }));
+        else if (car) director.capture(() => renderer.explode(car.x, car.y, color, event.reason === "line" ? "line" : undefined));
         if (car) renderer.impact(car.x, car.y, IMPACT.eliminated);
         audio.sfx.eliminated(event.reason, { you: false, pan: car && heard ? screenPan(car, heard.camera) : 0 });
         if (isSeat(event.id)) stream.alert(`${nameOf(event.id)} is out - aim with the stick, A drops a hazard, L1/R1 switch, d-pad emotes`);
@@ -286,18 +298,26 @@ export function startLocalPlay(app: Application, ui: HTMLElement, opts: LocalPla
   function render() {
     const phase = info?.phase ?? "lobby";
     const now = serverNow();
-    const sampled = phase === "lobby" ? null : snaps.sample(match.blend());
+    const between =
+      phase === "lobby" && info
+        ? director.lobby(info.tracks, info.players.map((p) => ({ id: p.id, name: p.name, color: playerColor(p.color) })), now)
+        : phase === "matchEnd"
+          ? director.results(track, trackName, matchWinner)
+          : null;
+    const sampled = between ? null : snaps.sample(match.blend());
     if (!sampled) {
       heard = null;
-      renderer.render({ camera: worldCamera, track: phase === "matchEnd" ? track : null, trackName: phase === "matchEnd" && track ? trackName : null, cars: [], hazards: [], now });
+      renderer.render(between ?? { camera: worldCamera, track: null, trackName: null, cars: [], hazards: [], now });
       minimap.update(null, [], null);
       return;
     }
     const hazards = sampled.snap.hazards;
     const cars = sampled.cars.map((c) => carView(c, hazards, now));
-    heard = { cars, camera: sampled.camera, line: sampled.line };
-    renderer.render({ camera: sampled.camera, track, trackName: track ? trackName : null, cars, hazards, now, aims: phase === "race" ? aims(now) : [], dangerLine: sampled.line, contact: true });
-    minimap.update(track, cars, sampled.camera, sampled.line);
+    const camera = director.camera(sampled.camera, track, cars, { countdown: now, round: info?.round ?? 1, winner: roundWinner });
+    heard = { cars, camera, line: sampled.line };
+    director.record({ cars, camera: sampled.camera, line: sampled.line, hazards, now });
+    renderer.render({ camera, track, trackName: track ? trackName : null, cars, hazards, now, aims: phase === "race" ? aims(now) : [], dangerLine: sampled.line, contact: true });
+    minimap.update(phase === "roundEnd" ? null : track, cars, sampled.camera, sampled.line);
   }
 
   function aims(now: number): AimView[] {
@@ -423,6 +443,7 @@ export function startLocalPlay(app: Application, ui: HTMLElement, opts: LocalPla
       changed();
     };
     const win = i.win;
+    const choice = trackChoice(i.tracks);
     const count =
       win.kind === "laps"
         ? selector({ label: "Laps", options: LAP_COUNTS, value: win.laps, disabled, onChange: (laps) => asHost({ t: "winCondition", kind: "laps", laps }) })
@@ -439,9 +460,10 @@ export function startLocalPlay(app: Application, ui: HTMLElement, opts: LocalPla
     );
     return h(
       "div",
-      { class: "panel lobby local-lobby" },
-      h("div", { class: "lobby-head" }, h("h1", {}, "Local play"), h("span", { class: "hint" }, host ? `${host.name} is the Host - their controller picks the settings` : "Press A on a controller to take a Seat")),
+      { class: "local-lobby" },
+      h("div", { class: "lobby-head" }, h("h1", {}, "Local play"), h("p", { class: "hint" }, host ? `${host.name} is the Host and picks the settings` : "Press A on a controller to take a Seat")),
       settings,
+      h("div", { class: "lobby-now" }, h("div", { class: "title-now-place" }, choice === RANDOM_TRACK ? "Track" : placeOf(choice)), h("div", { class: "title-now-name nr-display" }, choice)),
       h("div", { class: "local-seats" }, ...Array.from({ length: MAX_PLAYERS }, (_, n) => seatCard(i, i.players[n] ?? null))),
       h("div", { class: "pad-prompts" }, padPrompt("start", "Host starts"), padPrompt("b", "Leave")),
     );
@@ -454,7 +476,7 @@ export function startLocalPlay(app: Application, ui: HTMLElement, opts: LocalPla
   }
 
   function seatCard(i: RoomInfo, p: RoomInfo["players"][number] | null): HTMLElement {
-    if (!p) return h("div", { class: "local-seat open" }, padPrompt("a", "Join"));
+    if (!p) return h("div", { class: `local-seat open${i.players.length ? "" : " calling"}` }, padPrompt("a", "Join"));
     const seat = match.seats.find((s) => s.playerId === p.id);
     const isHost = p.id === i.hostId;
     return h(

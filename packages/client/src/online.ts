@@ -3,6 +3,7 @@ import {
   boostAt,
   bridgeAt,
   buildTrack,
+  COUNTDOWN_SECONDS,
   describeProblem,
   EMOTES,
   HAZARD_KINDS,
@@ -35,6 +36,9 @@ import {
 } from "@neon/sim";
 import { h } from "./dom";
 import { TrackFollower } from "./net/track-follower";
+import { createDirector } from "./shell/director";
+import { createCaption } from "./ui/caption";
+import { placeOf } from "./ui/places";
 import { isLegEnd, matchStandings, rematchLabel, stillWaiting, tallyLine } from "./ui/match-end";
 import { createKeyboard, isTyping } from "./input";
 import { connect } from "./net/connection";
@@ -70,7 +74,6 @@ const DT = 1 / TICK_RATE;
 const STATE_EVERY = 3;
 const SKETCH_FLUSH_EVERY = 6;
 const DRIFT_LATERAL = 120;
-const TOAST_MS = 3000;
 const HAZARD_LABELS: Record<HazardKind, string> = { block: "Block", slow: "Slow", freeze: "Freeze" };
 const HAZARD_EFFECTS: Record<HazardKind, string> = {
   block: `Wall · ${HAZARD_SPECS.block.duration}s`,
@@ -92,6 +95,7 @@ export interface OnlineOptions {
 
 export function startOnline(app: Application, ui: HTMLElement, opts: OnlineOptions, onExit: (reason?: string) => void): () => void {
   const renderer = createRenderer(app);
+  const director = createDirector(renderer, "online");
   const conn = connect(opts.room, opts.name);
   const connectedAt = performance.now();
   const keyboard = createKeyboard();
@@ -140,7 +144,6 @@ export function startOnline(app: Application, ui: HTMLElement, opts: OnlineOptio
   let lastVelocity: { vx: number; vy: number } | null = null;
   let lastBumpAt = 0;
   const hazardsSeen = new Map<number, boolean>();
-  const toasts: { text: string; until: number }[] = [];
 
   const root = h("div", { class: "online" });
   const top = h("div", { class: "online-top" });
@@ -149,11 +152,11 @@ export function startOnline(app: Application, ui: HTMLElement, opts: OnlineOptio
   audioWidget.el.after(displayWidget.el);
   const center = h("div", { class: "online-center" });
   const bottom = h("div", { class: "online-bottom" });
-  const toastBox = h("div", { class: "online-toasts" });
   const live = { timer: h("span"), goal: h("span"), sudden: h("div", { class: "sudden" }), cooldowns: new Map<HazardKind, HTMLElement>() };
   const thumbs = trackThumbs();
-  root.append(top, center, bottom, toastBox);
+  root.append(top, center, bottom);
   const countdown = createCountdown(root);
+  const caption = createCaption(root);
   const podium = createPodium(root, { click: audio.sfx.click, reveal: audio.sfx.reveal });
   const stream = createStreamHud(root, top, (id) => shortName(id));
   const uiClick = (e: MouseEvent) => {
@@ -178,11 +181,6 @@ export function startOnline(app: Application, ui: HTMLElement, opts: OnlineOptio
     if (ended) return;
     ended = true;
     onExit(reason);
-  };
-
-  const toast = (text: string) => {
-    toasts.push({ text, until: performance.now() + TOAST_MS });
-    drawToasts();
   };
 
   conn.onClose((e) => {
@@ -223,7 +221,6 @@ export function startOnline(app: Application, ui: HTMLElement, opts: OnlineOptio
       case "track":
         track = buildTrack(msg.raw, msg.features);
         trackName = msg.name;
-        toast(`Track: ${msg.name}`);
         buffer.clear();
         resetFromSnap = true;
         break;
@@ -265,21 +262,26 @@ export function startOnline(app: Application, ui: HTMLElement, opts: OnlineOptio
       roundResults = [];
       resetFromSnap = true;
     }
+    director.enter(info.phase);
+    root.dataset.phase = info.phase;
+    if (info.phase === "countdown") caption.show(info.round > 1 ? `Round ${info.round}` : trackName, info.round > 1 ? trackName : placeOf(trackName));
+    else caption.hide();
     stream.phase(info.phase, info.code);
     if (info.phase === "race") audio.sfx.go();
     if (info.phase !== "countdown") countdown.show(info.phase === "race" ? "GO" : null);
-    if (info.phase === "roundEnd") podium.round(roundWinner && nameOf(roundWinner), roundResults.slice(0, 3).map((r) => entry(r.id, formatDelta(r.delta))));
+    if (info.phase === "roundEnd") podium.round(info.round, roundWinner ? entry(roundWinner, "") : null, roundResults.map((r) => entry(r.id, formatDelta(r.delta))));
     else if (info.phase === "matchEnd") {
       renderer.glitch(GLITCH.matchEnd);
       const rules = info.win.kind === "laps" ? `${info.win.laps} laps of ${trackName}` : `First to ${info.win.target} on ${trackName}`;
       const tally = tallyLine(info.players);
+      const replaying = director.filmed();
       const standings = matchStandings(info, matchWinner).map((s) => entry(s.id, s.score));
       if (info.cup) {
         const title = isLegEnd(info) ? `${shortName(matchWinner)} takes leg ${info.leg}` : `${shortName(cupWinner)} wins the cup!`;
-        const subtitle = [`Leg ${info.leg} of ${info.cup} · ${rules}`, tally].filter(Boolean).join(" — ");
-        podium.match(title, subtitle, standings, isLegEnd(info) ? [] : awards.map(({ id, ...a }) => ({ ...a, winner: entry(id, "") })));
+        const subtitle = [`Leg ${info.leg} of ${info.cup} · ${rules}`, tally].filter(Boolean).join(". ");
+        podium.match(title, subtitle, standings, isLegEnd(info) ? [] : awards.map(({ id, ...a }) => ({ ...a, winner: entry(id, "") })), replaying);
       } else {
-        podium.match(`${shortName(matchWinner)} wins!`, [rules, tally].filter(Boolean).join(" — "), standings, awards.map(({ id, ...a }) => ({ ...a, winner: entry(id, "") })));
+        podium.match(`${shortName(matchWinner)} wins!`, [rules, tally].filter(Boolean).join(". "), standings, awards.map(({ id, ...a }) => ({ ...a, winner: entry(id, "") })), replaying);
       }
     } else podium.hide();
     if (info.phase !== "race") audio.danger(0);
@@ -316,8 +318,8 @@ export function startOnline(app: Application, ui: HTMLElement, opts: OnlineOptio
       case "eliminated": {
         const car = buffer.latest()?.cars.find((c) => c.id === event.id);
         const color = playerColor(player(event.id)?.color ?? 0);
-        if (car && event.reason === "fell") renderer.fall({ ...car, color });
-        else if (car) renderer.explode(car.x, car.y, color, event.reason === "line" ? "line" : undefined);
+        if (car && event.reason === "fell") director.capture(() => renderer.fall({ ...car, color }));
+        else if (car) director.capture(() => renderer.explode(car.x, car.y, color, event.reason === "line" ? "line" : undefined));
         if (car) renderer.impact(car.x, car.y, event.id === you ? IMPACT.eliminatedYou : IMPACT.eliminated);
         if (event.id === you) {
           myAlive = false;
@@ -460,11 +462,17 @@ export function startOnline(app: Application, ui: HTMLElement, opts: OnlineOptio
       minimap.update(null, [], null);
       return;
     }
-    const sampled = phase === "lobby" ? null : buffer.sample(performance.now());
+    const between =
+      phase === "lobby" && info
+        ? director.lobby(info.tracks, info.players.map((p) => ({ id: p.id, name: p.name, color: playerColor(p.color) })), now)
+        : phase === "matchEnd"
+          ? director.results(track, trackName, matchWinner)
+          : null;
+    const sampled = between ? null : buffer.sample(performance.now());
     if (phase === "race") netStats.frame(buffer.starved(performance.now()));
     if (!sampled) {
       heard = null;
-      renderer.render({ camera: worldCamera, track: phase === "matchEnd" ? track : null, trackName: phase === "matchEnd" && track ? trackName : null, cars: [], hazards: [], now });
+      renderer.render(between ?? { camera: worldCamera, track: null, trackName: null, cars: [], hazards: [], now });
       minimap.update(null, [], null);
       return;
     }
@@ -481,10 +489,13 @@ export function startOnline(app: Application, ui: HTMLElement, opts: OnlineOptio
     // Watching, everything is drawn as the snapshots have it, the camera easing back there once you are out.
     const ahead = phase === "race" && myAlive;
     const line = ahead ? buffer.lineAhead(ticksInFlight()) : sampled.line;
-    const camera = cameraLead.frame(sampled.camera, ahead ? buffer.cameraAhead(ticksInFlight()) : null, frameDt);
+    const raced = cameraLead.frame(sampled.camera, ahead ? buffer.cameraAhead(ticksInFlight()) : null, frameDt);
+    const counted = phase === "countdown" ? COUNTDOWN_SECONDS - Math.max(0, (info?.remaining ?? 0) - (performance.now() - roomReceivedAt) / 1000) : 0;
+    const camera = director.camera(raced, track, cars, { countdown: counted, round: info?.round ?? 1, winner: roundWinner });
+    director.record({ cars, camera: raced, line, hazards, now });
     heard = { cars, camera, line };
     renderer.render({ camera, track, trackName: track ? trackName : null, cars, hazards, now, aim, dangerLine: line, contact: info?.mode === "contact" });
-    minimap.update(track, cars, camera, line);
+    minimap.update(phase === "roundEnd" ? null : track, cars, camera, line);
   }
 
   /** Ticks of your driving the server hasn't applied yet as of the newest snapshot: inputs (contact) or states (ghost). */
@@ -612,15 +623,6 @@ export function startOnline(app: Application, ui: HTMLElement, opts: OnlineOptio
       el.classList.toggle("ready", left === 0);
       el.querySelector(".hz-wait")!.textContent = left > 0 ? `${Math.ceil(left)}s` : "";
     }
-    const t = performance.now();
-    if (toasts.length && toasts[0]!.until < t) {
-      toasts.splice(0, toasts.findIndex((x) => x.until >= t) === -1 ? toasts.length : toasts.findIndex((x) => x.until >= t));
-      drawToasts();
-    }
-  }
-
-  function drawToasts() {
-    toastBox.replaceChildren(...toasts.map((t) => h("div", { class: "toast" }, t.text)));
   }
 
   function drawUI() {

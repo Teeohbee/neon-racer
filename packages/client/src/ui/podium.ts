@@ -6,6 +6,7 @@ const AWARD_FIRST = 2.4;
 const AWARD_GAP = 1.8;
 const LONG_NAME = 9;
 const VERY_LONG_NAME = 13;
+const LONG_TITLE = 14;
 
 export interface PodiumEntry {
   name: string;
@@ -18,10 +19,6 @@ export interface AwardCard {
   blurb: string;
   stat: string;
   winner: PodiumEntry;
-}
-
-export function podiumOrder<T>(ranked: T[]): { item: T; place: number }[] {
-  return [1, 0, 2].flatMap((i) => (i < ranked.length ? [{ item: ranked[i]!, place: i + 1 }] : []));
 }
 
 export function finalStandings(players: PlayerInfo[], winner: string | null): PlayerInfo[] {
@@ -53,43 +50,41 @@ export function createPodium(parent: HTMLElement, sounds: PodiumSounds = {}) {
     if (e.animationName === "award-reveal") sounds.reveal?.();
   });
 
-  const steps = (entries: PodiumEntry[]) =>
+  const table = (entries: PodiumEntry[]) =>
     h(
-      "div",
-      { class: "podium-steps" },
-      ...podiumOrder(entries).map(({ item, place }) =>
-        h(
-          "div",
-          { class: `podium-step p${place}`, style: `--c:${item.color}` },
-          h("div", { class: `podium-name ${nameFit(item.name)}`, title: item.name }, item.name),
-          h("div", { class: "podium-value" }, item.value),
-          h("div", { class: "podium-block" }, String(place)),
-        ),
+      "ol",
+      {},
+      ...entries.map((e, i) =>
+        h("li", { class: "result-row", style: `--c:${e.color}; --i:${i}` }, h("span", { class: "result-place" }, String(i + 1)), h("span", { class: "result-name", title: e.name }, e.name), h("span", { class: "result-value" }, e.value)),
       ),
     );
 
   return {
-    round(winner: string | null, top: PodiumEntry[]) {
+    round(round: number, winner: PodiumEntry | null, results: PodiumEntry[]) {
       layer.replaceChildren(
-        h("div", { class: "podium round" }, h("div", { class: "podium-title" }, winner ? `${winner} wins the round!` : "Nobody survived that one"), steps(top)),
+        h(
+          "div",
+          { class: "podium round" },
+          h(
+            "div",
+            { class: "round-call" },
+            h("div", { class: "round-kicker" }, winner ? `Round ${round} goes to` : `Round ${round}`),
+            winner
+              ? h("div", { class: `round-name nr-display ${nameFit(winner.name)}`, style: `--c:${winner.color}` }, winner.name)
+              : h("div", { class: "round-name nr-display nobody" }, "Nobody survived"),
+          ),
+          table(results),
+        ),
       );
     },
-    match(title: string, subtitle: string, standings: PodiumEntry[], awards: AwardCard[]) {
+    match(title: string, subtitle: string, standings: PodiumEntry[], awards: AwardCard[], replaying: boolean) {
       actions.replaceChildren();
       layer.replaceChildren(
         h(
           "div",
           { class: "podium match" },
-          h("h1", {}, title),
-          h("p", { class: "hint" }, subtitle),
-          steps(standings),
-          standings.length > 3
-            ? h(
-                "ol",
-                { class: "podium-rest" },
-                ...standings.slice(3).map((p) => h("li", { style: `--c:${p.color}` }, h("span", {}, p.name), h("span", {}, p.value))),
-              )
-            : null,
+          h("div", { class: "match-desk" }, h("h1", { class: [...title].length > LONG_TITLE ? "long" : "" }, title), h("p", { class: "match-rules" }, subtitle), table(standings), actions),
+          replaying ? h("div", { class: "match-replay nr-tag" }, "Replay") : null,
           awards.length
             ? h(
                 "div",
@@ -106,7 +101,6 @@ export function createPodium(parent: HTMLElement, sounds: PodiumSounds = {}) {
                 ),
               )
             : null,
-          actions,
         ),
       );
     },

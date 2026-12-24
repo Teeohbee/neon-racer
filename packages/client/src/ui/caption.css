@@ -1,0 +1,6 @@
+.caption { position: absolute; left: calc(74 * var(--u)); bottom: calc(110 * var(--u)); display: flex; flex-direction: column; align-items: flex-start; pointer-events: none; z-index: 3; }
+.caption-title { padding: calc(14 * var(--u)) calc(34 * var(--u)) calc(8 * var(--u)) calc(26 * var(--u)); font-size: calc(150 * var(--u)); color: var(--nr-ink); background: var(--nr-paper); border-left: calc(14 * var(--u)) solid var(--nr-signal); animation: caption-wipe 0.45s cubic-bezier(0.2, 0.9, 0.2, 1) both, caption-off 0.25s 2.1s ease-in forwards; }
+.caption-context { padding: calc(6 * var(--u)) calc(26 * var(--u)); font-size: calc(30 * var(--u)); font-weight: 600; color: var(--nr-paper); background: var(--nr-ink); animation: caption-wipe 0.45s 0.12s cubic-bezier(0.2, 0.9, 0.2, 1) both, caption-off 0.25s 2.05s ease-in forwards; }
+@keyframes caption-off { from { clip-path: inset(0); } to { clip-path: inset(0 0 0 100%); } }
+@keyframes caption-wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+@media (prefers-reduced-motion: reduce) { .caption-title, .caption-context { animation: none; } }
