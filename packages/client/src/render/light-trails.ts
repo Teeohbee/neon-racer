@@ -2,7 +2,7 @@ import { Graphics } from "pixi.js";
 import { CAR_LENGTH, CAR_WIDTH } from "./car-art";
 import type { CarView } from "./types";
 
-export const TRAIL = { life: 0.6, step: 0.03, from: 160, full: 520, width: 4.4, alpha: 0.95 };
+export const TRAIL = { life: 0.6, step: 0.03, from: 160, full: 520, width: 4, alpha: 0.9 };
 
 interface Mark {
   x: number;
@@ -21,7 +21,6 @@ export const streakLevel = (speed: number) => clamp01((speed - TRAIL.from) / (TR
 export function createLightTrails() {
   const view = new Graphics();
   const upperView = new Graphics();
-  view.blendMode = upperView.blendMode = "add";
   const marks = new Map<string, Mark[]>();
 
   return {

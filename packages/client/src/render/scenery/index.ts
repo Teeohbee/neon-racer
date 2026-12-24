@@ -275,7 +275,11 @@ export function createScenery(layers: SceneryLayers): Scenery {
     const lamps = new Container();
     lamps.isRenderGroup = true;
     const heads = new Graphics();
-    for (const l of layout.lamps) heads.circle(l.x, l.y, 7).fill({ color: l.color, alpha: 0.8 });
+    for (const l of layout.lamps) {
+      const c = Math.cos(l.angle);
+      const s = Math.sin(l.angle);
+      heads.moveTo(l.x - s * 9, l.y + c * 9).lineTo(l.x + s * 9, l.y - c * 9).stroke({ width: 5, color: l.color, alpha: 0.85, cap: "round" });
+    }
     lamps.addChild(heads);
     const blinkers = new Container();
     blinkers.isRenderGroup = true;
@@ -545,7 +549,12 @@ export function createScenery(layers: SceneryLayers): Scenery {
       if (!built) return [];
       const b = built;
       const out: SceneLight[] = [];
-      for (const l of b.layout.lamps) if (inView(l.x, l.y)) out.push({ x: l.x + Math.cos(l.angle) * 30, y: l.y + Math.sin(l.angle) * 30, size: 400, color: l.color, alpha: 0.62 });
+      for (const l of b.layout.lamps) {
+        if (!inView(l.x, l.y)) continue;
+        const x = l.x + Math.cos(l.angle) * 18;
+        const y = l.y + Math.sin(l.angle) * 18;
+        out.push({ x, y, size: 460, color: l.color, alpha: 0.6 }, { x, y, size: 170, color: l.color, alpha: 0.7 });
+      }
       for (const bb of b.billboards) {
         if (inView(bb.data.x, bb.data.y)) out.push({ x: bb.data.x, y: bb.data.y, size: 700, color: bb.data.color, alpha: 0.53 * bb.view.alpha });
       }

@@ -44,7 +44,7 @@ export const FEATURE = {
   void: 0x000000,
   cliff: 0x7a1830,
   dropEdge: 0xff3020,
-  dropStripe: 0xffaa00,
+  dropStripe: 0xff9a00,
   boost: 0xffd23a,
   boostCore: 0xffffff,
   boostBase: 0xffc81e,

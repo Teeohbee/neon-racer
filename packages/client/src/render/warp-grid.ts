@@ -20,7 +20,7 @@ export const WARP = {
 
 const LEVELS = [0.06, 0.25, 0.55] as const;
 const STYLES = [
-  { width: 1.2, color: 0x2a4dff, alpha: 0.3 },
+  { width: 1.2, color: 0x2a4dff, alpha: 0.09 },
   { width: 1.6, color: 0x3d8bff, alpha: 0.55 },
   { width: 2.2, color: 0x5fd8ff, alpha: 0.8 },
   { width: 2.8, color: 0xc8f6ff, alpha: 1 },

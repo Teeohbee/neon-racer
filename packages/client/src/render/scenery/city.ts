@@ -86,7 +86,7 @@ void main() {
     float glow = mix(glowMean, lit * pane.x * pane.y * bright, crisp) * edge;
     color = wall * mix(0.55, 1.05, up) + bounce + pick * glow * (0.95 - flick * 0.8) * uMood.y;
     float strip = step(0.88, seed) * (1.0 - smoothstep(2.0, 4.0, min(uv.x, size.x - uv.x)));
-    color += uTrim * strip * 0.6;
+    color += uTrim * strip * 0.35;
   } else {
     vec2 q = min(uv, size - uv);
     float rim = min(q.x, q.y);
@@ -94,13 +94,13 @@ void main() {
     float n = hash(cell + seed * 97.0);
     vec2 inCell = fract(uv / 34.0);
     float plant = step(0.8, n) * step(18.0, rim) * step(0.16, min(inCell.x, inCell.y)) * step(max(inCell.x, inCell.y), 0.84);
-    color = vTint * (0.62 + 0.7 * light + vHeight * 0.9) * (0.92 + 0.12 * n);
+    color = vTint * (0.36 + 1.05 * light + vHeight * 0.7) * (0.92 + 0.12 * n);
     color = mix(color, color * 1.55 + 0.012, plant);
     color *= mix(1.0, 0.62, plant * step(0.6, inCell.y));
     float parapet = 1.0 - smoothstep(5.0, 7.0, rim);
     color += vTint * parapet * 0.4;
     float trim = step(seed, 0.2) * (1.0 - smoothstep(1.2, 2.8, abs(rim - 4.0)));
-    color += uTrim * trim * 0.5;
+    color += uTrim * trim * 0.22;
     float sky = step(0.45, seed) * step(seed, 0.72) * step(0.9, hash(cell * 1.7 + seed * 5.0)) * step(26.0, rim) * step(0.2, min(inCell.x, inCell.y)) * step(max(inCell.x, inCell.y), 0.8);
     color += uWindowA * sky * 0.55;
     vec2 c = abs(uv - size * 0.5);
@@ -180,7 +180,7 @@ fn mainFragment(in: Out) -> @location(0) vec4<f32> {
     let glow = mix(city.uMood.x * 0.36, lit * pane.x * pane.y * bright, crisp) * edge;
     color = wall * mix(0.55, 1.05, up) + bounce + pick * glow * (0.95 - flick * 0.8) * city.uMood.y;
     let strip = step(0.88, seed) * (1.0 - smoothstep(2.0, 4.0, min(uv.x, size.x - uv.x)));
-    color = color + city.uTrim * strip * 0.6;
+    color = color + city.uTrim * strip * 0.35;
   } else {
     let q = min(uv, size - uv);
     let rim = min(q.x, q.y);
@@ -188,11 +188,11 @@ fn mainFragment(in: Out) -> @location(0) vec4<f32> {
     let n = hash(id + seed * 97.0);
     let c = fract(uv / 34.0);
     let plant = step(0.8, n) * step(18.0, rim) * step(0.16, min(c.x, c.y)) * step(max(c.x, c.y), 0.84);
-    color = in.tint * (0.62 + 0.7 * light + in.height * 0.9) * (0.92 + 0.12 * n);
+    color = in.tint * (0.36 + 1.05 * light + in.height * 0.7) * (0.92 + 0.12 * n);
     color = mix(color, color * 1.55 + 0.012, plant);
     color = color * mix(1.0, 0.62, plant * step(0.6, c.y));
     color = color + in.tint * (1.0 - smoothstep(5.0, 7.0, rim)) * 0.4;
-    color = color + city.uTrim * step(seed, 0.2) * (1.0 - smoothstep(1.2, 2.8, abs(rim - 4.0))) * 0.5;
+    color = color + city.uTrim * step(seed, 0.2) * (1.0 - smoothstep(1.2, 2.8, abs(rim - 4.0))) * 0.22;
     let sky = step(0.45, seed) * step(seed, 0.72) * step(0.9, hash(id * 1.7 + seed * 5.0)) * step(26.0, rim) * step(0.2, min(c.x, c.y)) * step(max(c.x, c.y), 0.8);
     color = color + city.uWindowA * sky * 0.55;
     let beacon = step(0.15, in.height) * (1.0 - smoothstep(3.0, 5.5, length(uv - size * 0.5)));
@@ -271,7 +271,7 @@ export function createCity(tree: Cut<Tower | null>, district: District, style: S
     uWindowB: { value: rgb(district.accents[0]!), type: "vec3<f32>" },
     uTrim: { value: rgb(district.roofLight), type: "vec3<f32>" },
     uAmbient: { value: rgb(district.ambient), type: "vec3<f32>" },
-    uMood: { value: new Float32Array([style.lit, 1, 0.25, 0]), type: "vec4<f32>" },
+    uMood: { value: new Float32Array([style.lit, 0.78, 0.25, 0]), type: "vec4<f32>" },
   });
   const shader = new Shader({
     glProgram: GlProgram.from({ vertex, fragment, name: "city" }),

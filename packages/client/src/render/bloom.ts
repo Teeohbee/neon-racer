@@ -87,7 +87,7 @@ export interface BloomLevels {
 
 /** Draws a layer to its own texture, then adds its light back at five sizes, from a tight halo to a wide wash. */
 export function createBloom(app: Application, layer: Container) {
-  const levels: BloomLevels = { bloomScale: 0.85, threshold: 0.3 };
+  const levels: BloomLevels = { bloomScale: 0.62, threshold: 0.34 };
   const picture = RenderTexture.create({ width: 2, height: 2, antialias: true });
   const chain = Array.from({ length: LEVELS }, () => RenderTexture.create({ width: 2, height: 2 }));
   const quad = new Geometry({ attributes: { aPosition: new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]) }, indexBuffer: new Uint32Array([0, 1, 2, 0, 2, 3]) });

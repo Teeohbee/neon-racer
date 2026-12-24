@@ -1,6 +1,6 @@
 import type { BloomLevels } from "./bloom";
 
-export const SWELL = { attack: 0.05, release: 0.4, scale: 1.4, threshold: 0.12, impactFrom: 0.5, off: 0.002 };
+export const SWELL = { attack: 0.05, release: 0.4, scale: 0.45, threshold: 0.04, impactFrom: 0.5, off: 0.002 };
 
 const clamp01 = (v: number) => (Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0);
 

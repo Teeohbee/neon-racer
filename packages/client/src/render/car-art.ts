@@ -61,6 +61,13 @@ function paintLayer(d: Design): Texture {
     ctx.fillStyle = g;
     ctx.strokeStyle = "#ffffff";
     ctx.lineWidth = 1.6;
+    ctx.save();
+    ctx.strokeStyle = "#05060c";
+    ctx.lineWidth = 5;
+    boxes(d, (x, y, w, h) => ctx.strokeRect(x, y, w, h));
+    trace(ctx, d.hull);
+    ctx.stroke();
+    ctx.restore();
     boxes(d, (x, y, w, h) => ctx.fillRect(x, y, w, h));
     trace(ctx, d.hull);
     ctx.fill();
@@ -81,7 +88,7 @@ function paintLayer(d: Design): Texture {
 
 function trimLayer(d: Design): Texture {
   return layer((ctx) => {
-    ctx.strokeStyle = "rgba(255,255,255,0.85)";
+    ctx.strokeStyle = "rgba(255,255,255,0.4)";
     ctx.lineWidth = 0.7;
     trace(ctx, d.hull);
     ctx.stroke();
@@ -125,6 +132,8 @@ function glowTexture(): Texture {
 
 export interface CarBody {
   readonly view: Container;
+  /** Light on the road under the car, to draw beneath every car. */
+  readonly glow: Container;
   paint(color: number): void;
   /** Slides the cabin towards the outside of a bend, -1 to 1. */
   lean(amount: number): void;
@@ -155,9 +164,8 @@ export function createGarage(): Garage {
       const view = new Container();
       const under = new Sprite(glow);
       under.anchor.set(0.5);
-      under.blendMode = "add";
       under.scale.set((CAR_LENGTH * 2.3) / GLOW, (CAR_WIDTH * 3.1) / GLOW);
-      under.alpha = 0.6;
+      under.alpha = 0.55;
       const look = art[designFor(color)]!;
       const hull = part(look.paint);
       const trim = part(look.trim);
@@ -174,6 +182,7 @@ export function createGarage(): Garage {
       paint(color);
       return {
         view,
+        glow: under,
         paint,
         lean(amount) {
           canopy.y = amount * 1.6;

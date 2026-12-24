@@ -1,4 +1,4 @@
-import { Application, Container, Graphics, Text, TilingSprite } from "pixi.js";
+import { Application, Container, Graphics, RenderLayer, Text, TilingSprite } from "pixi.js";
 import { pointAt, TRACK_WIDTH, VIEW, WORLD, type Camera, type Hazard, type Point, type Track } from "@neon/sim";
 import { flat, offsetLoop } from "./geometry";
 import { chevronAlpha, CHEVRONS, drawBoostChevrons, drawDangerLine, drawTrackEdges, drawTrackSurface, drawVoid } from "./features";
@@ -253,6 +253,10 @@ export function createRenderer(app: Application): Renderer {
   fxLayer.addChildAt(dangerG, fxLayer.getChildIndex(bridgeDeck) + 1);
   fxLayer.addChildAt(upperCars, fxLayer.getChildIndex(dangerG) + 1);
   fxLayer.addChildAt(lightTrails.upperView, fxLayer.getChildIndex(upperCars));
+  const glows = new RenderLayer();
+  const upperGlows = new RenderLayer();
+  fxLayer.addChildAt(glows, fxLayer.getChildIndex(lightTrails.view));
+  fxLayer.addChildAt(upperGlows, fxLayer.getChildIndex(lightTrails.upperView));
   fxRoot.addChild(fxLayer);
   const weather = createWeather();
   root.addChild(litLayer, lighting.view, bloom.view, weather.view, labelLayer, letterbox);
@@ -313,6 +317,7 @@ export function createRenderer(app: Application): Renderer {
       drawYou(you);
       spriteRoot.addChild(ice, body.view, tail, you);
       carsLayer.addChild(spriteRoot);
+      glows.attach(body.glow);
       const label = new Text({ text: car.name, style: { fontFamily: "ui-monospace, Menlo, monospace", fontSize: 15, fill: car.color, fontWeight: "600" } });
       label.anchor.set(0.5, 1);
       labelLayer.addChild(label);
@@ -343,7 +348,10 @@ export function createRenderer(app: Application): Renderer {
       sprite.label.visible = visible;
       if (!visible) continue;
       const layer = car.upper ? upperCars : carsLayer;
-      if (sprite.root.parent !== layer) layer.addChild(sprite.root);
+      if (sprite.root.parent !== layer) {
+        layer.addChild(sprite.root);
+        (car.upper ? upperGlows : glows).attach(sprite.body.glow);
+      }
       sprite.root.position.set(car.x, car.y);
       sprite.body.view.rotation = car.angle;
       sprite.body.view.tint = car.frozen ? UI.ice : 0xffffff;
