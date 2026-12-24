@@ -21,6 +21,47 @@ export function softLightTexture(size = 128): Texture {
   return Texture.from(c);
 }
 
+/** A ragged cloud with holes torn in it, for fire and smoke. */
+export function puffTexture(size = 192, seed = 11): Texture {
+  const [c, ctx] = canvas(size, size);
+  let s = seed;
+  const rand = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+  const blob = (reach: number, radius: number, alpha: number) => {
+    const a = rand() * Math.PI * 2;
+    const d = Math.sqrt(rand()) * size * reach;
+    const r = size * radius * (0.6 + 0.8 * rand());
+    const x = size / 2 + Math.cos(a) * d;
+    const y = size / 2 + Math.sin(a) * d;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, `rgba(255,255,255,${alpha})`);
+    g.addColorStop(0.55, `rgba(255,255,255,${alpha * 0.55})`);
+    g.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  };
+  for (let i = 0; i < 46; i++) blob(0.3, 0.09, 0.6);
+  ctx.globalCompositeOperation = "destination-out";
+  for (let i = 0; i < 42; i++) blob(0.44, 0.055, 0.7);
+  ctx.globalCompositeOperation = "source-over";
+  for (let i = 0; i < 26; i++) blob(0.3, 0.03, 0.5);
+  return Texture.from(c);
+}
+
+/** A pressure wave: a crisp outer rim with light falling away inside it. */
+export function waveTexture(size = 512): Texture {
+  const [c, ctx] = canvas(size, size);
+  const r = size / 2;
+  const g = ctx.createRadialGradient(r, r, 0, r, r, r);
+  g.addColorStop(0, "rgba(255,255,255,0)");
+  g.addColorStop(0.6, "rgba(255,255,255,0.02)");
+  g.addColorStop(0.86, "rgba(255,255,255,0.2)");
+  g.addColorStop(0.95, "rgba(255,255,255,0.95)");
+  g.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, size, size);
+  return Texture.from(c);
+}
+
 export const CONE_HALF_ANGLE = 0.42;
 
 export function coneLightTexture(length = 256): Texture {

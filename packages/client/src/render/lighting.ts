@@ -17,6 +17,8 @@ interface Flash {
   y: number;
   color: number;
   life: number;
+  max: number;
+  size: number;
 }
 
 interface CarLightState {
@@ -46,7 +48,8 @@ export interface LightFrame {
 export interface Lighting {
   readonly view: Sprite;
   update(frame: LightFrame): void;
-  flash(x: number, y: number, color: number): void;
+  /** A burst of light on the road and city. Bigger ones last longer. */
+  flash(x: number, y: number, color: number, size?: number): void;
   brakeOf(id: string): number;
   destroy(): void;
 }
@@ -246,9 +249,9 @@ export function createLighting(app: Application): Lighting {
 
       flashes = flashes.filter((f) => (f.life -= frame.dt) > 0);
       for (const f of flashes) {
-        const k = f.life / FLASH_LIFE;
-        light(soft, f.x, f.y, 700 * (1.4 - 0.4 * k), f.color, Math.min(1, k * 1.5));
-        light(soft, f.x, f.y, 260, 0xffffff, k);
+        const k = f.life / f.max;
+        light(soft, f.x, f.y, 700 * f.size * (1.4 - 0.4 * k), f.color, Math.min(1, k * 1.5));
+        light(soft, f.x, f.y, 260 * f.size, 0xffffff, k);
       }
       for (let i = used; i < pool.length; i++) pool[i]!.visible = false;
 
@@ -261,8 +264,9 @@ export function createLighting(app: Application): Lighting {
       return carState.get(id)?.brake ?? 0;
     },
 
-    flash(x, y, color) {
-      flashes.push({ x, y, color, life: FLASH_LIFE });
+    flash(x, y, color, size = 1) {
+      const life = FLASH_LIFE * Math.sqrt(size);
+      flashes.push({ x, y, color, life, max: life, size });
     },
 
     destroy() {

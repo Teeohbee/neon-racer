@@ -1,5 +1,7 @@
+import { mixColor } from "./neon";
+
 export const DEBRIS = { count: 150, drag: 2.4, gravity: 140, speedMin: 120, speedMax: 1050, lifeMin: 0.55, lifeMax: 1.5, streak: 0.035, hot: 0.3 };
-export const RING = { life: 0.6, radius: 380, width: 16, flash: 0.18, flashRadius: 90 };
+export const RING = { life: 0.55, radius: 460, flash: 0.12, flashRadius: 190 };
 export const FALL_POP = 0.4;
 
 export interface Debris {
@@ -43,6 +45,27 @@ export const ringAlpha = (age: number) => {
   return Math.pow(1 - p, 1.5);
 };
 
-export const ringWidth = (age: number, scale: number) => 2 + RING.width * scale * (1 - Math.min(1, age / RING.life));
-
 export const flashAlpha = (age: number) => Math.max(0, 1 - age / RING.flash);
+
+export const FIRE = { life: 0.62, smoke: 1.5, hot: 0xfff3d6, flame: 0xff9a2e, soot: 0x14121c };
+
+/** Fire's colour as it cools: white hot, then flame, then the car's own colour. */
+export function fireColor(age: number, own: number): number {
+  const p = Math.max(0, Math.min(1, age / FIRE.life));
+  if (p < 0.25) return mixColor(FIRE.hot, FIRE.flame, p / 0.25);
+  return mixColor(FIRE.flame, own, Math.min(1, (p - 0.25) / 0.4));
+}
+
+/** How far a puff has billowed, 0 to 1. Starts part-way out, because the blast freezes on its first frame. */
+export const billow = (age: number, life: number) => 0.35 + 0.65 * ease(Math.max(0, Math.min(1, age / life)));
+
+export const fireAlpha = (age: number) => {
+  const p = Math.max(0, Math.min(1, age / FIRE.life));
+  return 1 - p * p;
+};
+
+/** Smoke shows as the fire dies, then thins out. */
+export function smokeAlpha(age: number): number {
+  if (age <= 0 || age >= FIRE.smoke) return 0;
+  return Math.min(1, age / 0.25) * Math.pow(1 - age / FIRE.smoke, 1.4);
+}

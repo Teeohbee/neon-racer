@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createDebris, DEBRIS, flashAlpha, launchSpeed, RING, ringAlpha, ringRadius, ringWidth, stepDebris } from "../src/render/explosion-math";
+import { billow, createDebris, DEBRIS, FIRE, fireAlpha, fireColor, flashAlpha, launchSpeed, RING, ringAlpha, ringRadius, smokeAlpha, stepDebris } from "../src/render/explosion-math";
 
 describe("stepDebris", () => {
   const one = (vx: number, vy: number, life = 2) => {
@@ -52,12 +52,32 @@ describe("shockwave ring", () => {
     expect(ringRadius(RING.life * 2, 0.5)).toBeCloseTo(RING.radius * 0.5);
   });
 
-  it("fades and thins as it grows", () => {
+  it("fades as it grows", () => {
     expect(ringAlpha(0)).toBe(1);
     expect(ringAlpha(RING.life / 2)).toBeLessThan(0.5);
     expect(ringAlpha(RING.life)).toBe(0);
-    expect(ringWidth(0, 1)).toBeGreaterThan(ringWidth(RING.life / 2, 1));
     expect(flashAlpha(0)).toBe(1);
     expect(flashAlpha(RING.flash)).toBe(0);
+  });
+});
+
+describe("fireball", () => {
+  it("cools from white heat to the car's own colour", () => {
+    expect(fireColor(0, 0x00f0ff)).toBe(FIRE.hot);
+    expect(fireColor(FIRE.life, 0x00f0ff)).toBe(0x00f0ff);
+  });
+
+  it("is already part-way out on its first frame and only grows", () => {
+    expect(billow(0, 1)).toBeGreaterThan(0.2);
+    expect(billow(0.5, 1)).toBeGreaterThan(billow(0.2, 1));
+    expect(billow(5, 1)).toBeCloseTo(1);
+  });
+
+  it("burns out into smoke, which clears", () => {
+    expect(fireAlpha(0)).toBe(1);
+    expect(fireAlpha(FIRE.life)).toBe(0);
+    expect(smokeAlpha(0)).toBe(0);
+    expect(smokeAlpha(FIRE.life)).toBeGreaterThan(0.2);
+    expect(smokeAlpha(FIRE.smoke)).toBe(0);
   });
 });

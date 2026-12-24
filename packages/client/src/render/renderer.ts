@@ -234,13 +234,17 @@ export function createRenderer(app: Application): Renderer {
   fxLayer.addChild(sceneryGlow, edgesG, ...boostLayers, dangerG, hazardG, glitch.marks, sketchG, slipstreamG, boostFx.view, carsLayer, aimG, sparksG);
   const reflections = createReflections();
   fxLayer.addChildAt(reflections.view, 0);
-  const explosions = createExplosions();
+  const scorchLayer = new Container();
+  litLayer.addChildAt(scorchLayer, litLayer.getChildIndex(roadG) + 1);
+  const fireLayer = new Container();
+  const upperFireLayer = new Container();
+  const explosions = createExplosions({ ground: scorchLayer, fire: fireLayer, upperFire: upperFireLayer });
   fxLayer.addChild(explosions.view);
   const garage = createGarage();
   const lightTrails = createLightTrails();
   fxLayer.addChildAt(lightTrails.view, fxLayer.getChildIndex(slipstreamG));
   const falls = createFallLayer((color) => garage.build(color).view, (x, y, color) => {
-    explosions.explode(x, y, color, FALL_POP);
+    explosions.explode({ x, y, color, scale: FALL_POP });
     warp.shockwave(x, y, -FALL_POP);
     swell.kick(FALL_POP);
   });
@@ -257,6 +261,8 @@ export function createRenderer(app: Application): Renderer {
   const upperGlows = new RenderLayer();
   fxLayer.addChildAt(glows, fxLayer.getChildIndex(lightTrails.view));
   fxLayer.addChildAt(upperGlows, fxLayer.getChildIndex(lightTrails.upperView));
+  fxLayer.addChildAt(fireLayer, fxLayer.getChildIndex(glows));
+  fxLayer.addChildAt(upperFireLayer, fxLayer.getChildIndex(upperGlows));
   fxRoot.addChild(fxLayer);
   const weather = createWeather();
   root.addChild(litLayer, lighting.view, bloom.view, weather.view, labelLayer, letterbox);
@@ -274,6 +280,7 @@ export function createRenderer(app: Application): Renderer {
   let camera: Camera = { x: WORLD.width / 2, y: WORLD.height / 2, scale: 1 };
   let lastFitKey = "";
   let lastTime = performance.now();
+  let lastCars: readonly CarView[] = [];
   let jolt = calm();
   const trackContacts = createContactTracker(HAZARD_COLORS.block);
   const impactAt = (x: number, y: number, strength: number) => {
@@ -580,6 +587,7 @@ export function createRenderer(app: Application): Renderer {
       hazardZoneG.clear();
       for (const h of frame.hazards) drawHazard(h, frame.now, carsById);
 
+      lastCars = frame.cars;
       updateTrails(frame.cars, t);
       boostFx.update(frame.cars, t, dt);
       updateCars(frame.cars, t, dt);
@@ -632,10 +640,12 @@ export function createRenderer(app: Application): Renderer {
     },
 
     explode(x: number, y: number, color: number) {
-      explosions.explode(x, y, color);
+      const car = lastCars.find((c) => c.color === color && Math.hypot(c.x - x, c.y - y) < 200);
+      const speed = car?.speed ?? 0;
+      explosions.explode({ x, y, color, vx: Math.cos(car?.angle ?? 0) * speed, vy: Math.sin(car?.angle ?? 0) * speed, upper: car?.upper });
       warp.shockwave(x, y, 1);
       swell.kick(1);
-      lighting.flash(x, y, color);
+      lighting.flash(x, y, color, 2.2);
     },
 
     impact: impactAt,
