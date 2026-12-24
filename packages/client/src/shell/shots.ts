@@ -3,7 +3,7 @@ import type { CarView } from "../render/types";
 
 /** Camera moves for when nobody is driving. The race's own framing is never touched. */
 
-export const OPENING = { flyover: 2.1, pull: 1.4, lead: 2200, height: 1.25, close: 0.45 };
+export const OPENING = { arrive: 1.2, flyover: 2.35, pull: 1.4, lead: 1800, height: 1.25, close: 0.45 };
 const WINNER = { ease: 1.1, scale: 0.48, creep: 0.025, drop: 0.12 };
 const ARRIVE = { seconds: 0.8, from: 420 };
 const PRESHOW = { scale: 0.42, sway: 14, middle: 125 };
@@ -16,17 +16,18 @@ const smooth = (v: number) => {
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 const between = (a: Camera, b: Camera, k: number): Camera => ({ x: mix(a.x, b.x, k), y: mix(a.y, b.y, k), scale: mix(a.scale, b.scale, k) });
 
-/** A match opens on a flight back down the road to the grid; later rounds open close on the grid and pull out. */
+/** A match opens on a flight back down the road, right up to the cars on the grid, then pulls out; later rounds skip the flight. */
 export function openingShot(race: Camera, track: Track, gridS: number, elapsed: number, first: boolean): Camera {
-  if (first) {
-    if (elapsed >= OPENING.flyover) return race;
-    const k = smooth(elapsed / OPENING.flyover);
+  const close = race.scale * OPENING.close;
+  if (first && elapsed < OPENING.arrive) {
+    const k = smooth(elapsed / OPENING.arrive);
     const [x, y] = pointAt(track, gridS + OPENING.lead * (1 - k));
-    return between({ x, y, scale: OPENING.height }, race, smooth((k - 0.35) / 0.65));
+    return { x, y, scale: mix(OPENING.height, close, k) };
   }
-  if (elapsed >= OPENING.pull) return race;
+  const [from, until] = first ? [OPENING.arrive, OPENING.flyover] : [0, OPENING.pull];
+  if (elapsed >= until) return race;
   const [x, y] = pointAt(track, gridS);
-  return between({ x, y, scale: race.scale * OPENING.close }, race, smooth(elapsed / OPENING.pull));
+  return between({ x, y, scale: close }, race, smooth((elapsed - from) / (until - from)));
 }
 
 /** After a round, close in on the winner, a little above centre so the caption has the bottom. */

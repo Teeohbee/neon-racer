@@ -396,7 +396,7 @@ export function createRenderer(app: Application): Renderer {
       sprite.you.scale.set(ui);
       sprite.you.position.set(0, -(30 + 4 * Math.sin(t * 5)) * ui);
       sprite.label.scale.set(ui);
-      boxes.push({ id: car.id, x: car.x, y: car.y - (car.isYou ? 44 : 26) * ui, w: sprite.label.width + 6 * ui, h: 18 * ui, first: car.isYou });
+      boxes.push({ id: car.id, x: car.x, y: car.y - Math.max(26 * ui, 20 + 6 * ui) - (car.isYou ? 18 * ui : 0), w: sprite.label.width + 6 * ui, h: 18 * ui, first: car.isYou });
     }
     const lifts = stackLabels(boxes);
     for (const box of boxes) {

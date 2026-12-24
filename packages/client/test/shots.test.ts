@@ -10,6 +10,7 @@ describe("the opening shot", () => {
     const start = openingShot(race, track, 0, 0, true);
     const [x, y] = pointAt(track, OPENING.lead);
     expect(Math.hypot(start.x - x, start.y - y)).toBeLessThan(1);
+    expect(openingShot(race, track, 0, OPENING.arrive, true).scale).toBeLessThan(race.scale * 0.6);
     expect(openingShot(race, track, 0, OPENING.flyover, true)).toEqual(race);
     expect(OPENING.flyover).toBeLessThan(2.4);
   });

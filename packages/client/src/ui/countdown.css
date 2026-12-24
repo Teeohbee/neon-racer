@@ -1,4 +1,4 @@
-.neon-countdown { position: absolute; inset: 0; display: flex; align-items: center; justify-content: flex-end; padding-right: calc(110 * var(--u)); pointer-events: none; z-index: 3; }
+.neon-countdown { position: absolute; inset: 0; display: flex; align-items: center; justify-content: flex-end; padding-right: calc(250 * var(--u)); pointer-events: none; z-index: 3; }
 .neon-countdown span { font-size: calc(520 * var(--u)); font-style: italic; font-weight: 900; font-stretch: 50%; line-height: 0.8; font-variant-numeric: tabular-nums; color: var(--nr-paper); text-shadow: 0 0 calc(40 * var(--u)) #07080fcc; animation: count-land 1s cubic-bezier(0.15, 0.9, 0.2, 1) forwards; }
 .neon-countdown .go { color: var(--nr-signal); animation: count-go 0.8s cubic-bezier(0.15, 0.9, 0.2, 1) forwards; }
 @keyframes count-land {

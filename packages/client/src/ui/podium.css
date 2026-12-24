@@ -2,7 +2,7 @@
 .podium ol { list-style: none; margin: 0; padding: 0; }
 
 .result-row { display: flex; align-items: center; gap: var(--nr-space-3); box-sizing: border-box; font-weight: 700; color: var(--nr-paper); background: var(--nr-bg-panel); border-left: calc(12 * var(--u)) solid var(--c); animation: result-wipe 0.35s calc(0.25s + var(--i) * 0.08s) cubic-bezier(0.2, 0.9, 0.2, 1) both; }
-.result-place { width: 1.2em; text-align: right; font-variant-numeric: tabular-nums; color: var(--nr-text-dim); }
+.result-place { flex: 0 0 calc(30 * var(--u)); text-align: right; font-variant-numeric: tabular-nums; color: var(--nr-text-dim); }
 .result-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: color-mix(in srgb, var(--c) 80%, #fff); }
 .result-value { font-weight: 800; font-variant-numeric: tabular-nums; }
 
@@ -23,7 +23,7 @@
 .match-rules { margin: calc(12 * var(--u)) 0 calc(18 * var(--u)); font-size: var(--nr-text-md); font-weight: 600; }
 .podium.match ol { display: flex; flex-direction: column; gap: calc(4 * var(--u)); width: calc(520 * var(--u)); }
 .podium.match .result-row { height: calc(46 * var(--u)); padding-right: var(--nr-space-4); font-size: calc(26 * var(--u)); }
-.podium.match .result-row:first-child { height: calc(76 * var(--u)); font-size: calc(44 * var(--u)); font-weight: 800; color: var(--nr-ink); background: var(--c); border-left: 0; padding-left: calc(12 * var(--u)); }
+.podium.match .result-row:first-child { height: calc(76 * var(--u)); font-size: calc(44 * var(--u)); font-weight: 800; color: var(--nr-ink); background: var(--c); border-left-color: var(--c); }
 .podium.match .result-row:first-child :is(.result-place, .result-name) { color: var(--nr-ink); }
 .podium-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--nr-space-2); margin-top: calc(20 * var(--u)); }
 .podium-actions .hint { flex-basis: 100%; margin: calc(4 * var(--u)) 0 0; justify-content: flex-start; font-size: var(--nr-text-sm); color: var(--nr-text-dim); }
@@ -34,7 +34,7 @@
 .award-title { font-size: var(--nr-text-sm); font-weight: 600; color: var(--nr-paper); }
 .award-winner { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(34 * var(--u)); font-weight: 800; line-height: 1.15; color: color-mix(in srgb, var(--c) 80%, #fff); }
 .award-stat { font-size: var(--nr-text-sm); font-weight: 600; }
-.award-blurb { margin-top: calc(4 * var(--u)); font-size: var(--nr-text-xs); line-height: 1.25; color: var(--nr-text-dim); }
+.award-blurb { margin-top: calc(4 * var(--u)); font-size: var(--nr-text-sm); line-height: 1.2; color: #d3d0cc; }
 
 @keyframes result-wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 /* Never scaled past full size: on the Steam Deck, award cards that grew past 1 crashed the page. */

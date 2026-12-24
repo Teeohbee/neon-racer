@@ -1,7 +1,8 @@
 .online { position: absolute; inset: 0; pointer-events: none; font-size: var(--nr-text-md); }
 .online-top { position: absolute; top: calc(18 * var(--u)); left: calc(24 * var(--u)); right: calc(24 * var(--u)); display: flex; gap: var(--nr-space-4); align-items: center; z-index: 4; }
 .online-top-info { display: contents; }
-.online-top .audio-settings { margin-left: auto; }
+.online-top .audio-settings { margin-left: auto; padding-right: var(--nr-space-3); color: var(--nr-paper); background: var(--nr-bg-panel); }
+.online-top .audio-slider { color: var(--nr-paper); opacity: 1; }
 .online-top :is(.code, .round) { white-space: nowrap; font-weight: 600; }
 .online-top .round { padding: calc(3 * var(--u)) calc(12 * var(--u)); background: var(--nr-bg-panel); }
 .online:is([data-phase="lobby"], [data-phase="matchEnd"]) .online-top-info { display: none; }
@@ -28,7 +29,7 @@
 .online .seg button { font-size: var(--nr-text-sm); }
 .track-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: calc(5 * var(--u)); }
 .online .track-card { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: var(--nr-space-2); font-size: var(--nr-text-xs); background: var(--nr-bg-panel); opacity: 0.45; filter: grayscale(1); }
-.online .track-card.on { opacity: 1; filter: none; }
+.online .track-card.on { opacity: 1; filter: none; box-shadow: none; }
 .online .track-card:disabled { cursor: default; }
 
 .panel .players { list-style: none; margin: 0 0 var(--nr-space-3); padding: 0; display: flex; flex-direction: column; gap: calc(5 * var(--u)); }
@@ -41,6 +42,8 @@
 .panel .ready { margin-left: auto; font-size: var(--nr-text-sm); font-weight: 600; opacity: 0.75; }
 .panel .ready.yes { font-weight: 800; opacity: 1; }
 .lobby-players .big { width: 100%; }
+.lobby-players .hint { margin-top: 0; padding: var(--nr-space-2) var(--nr-space-3); color: var(--nr-paper); background: var(--nr-bg-panel); }
+.lobby-head .link { margin-bottom: calc(8 * var(--u)); }
 @media (max-width: 1000px) and (max-aspect-ratio: 1/1) {
   .panel.lobby { left: 16px; }
   .lobby-cols { grid-template-columns: minmax(0, 1fr); }

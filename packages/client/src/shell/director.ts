@@ -2,6 +2,7 @@ import { buildTrack, PRESET_TRACKS, type Camera, type Phase, type Track } from "
 import type { CarView, FrameView, Renderer } from "../render/types";
 import { GLITCH } from "../render/glitch-math";
 import { reducedMotion } from "../render/motion";
+import { signedGap } from "../ui/race-watch";
 import { createReplay, type ReplayFrame } from "./replay";
 import { onRight, openingShot, preShow, winnerShot } from "./shots";
 
@@ -11,6 +12,12 @@ const RESULTS = { scale: 0.85, share: 0.17 };
 const SETTLE = 0.25;
 /** Keep filming this long after a round is won, so the replay shows the last car go. */
 const RECORD_AFTER = 1.2;
+
+const gridMiddle = (track: Track, cars: readonly CarView[]) => {
+  const from = cars[0]?.s ?? 0;
+  const gaps = cars.map((c) => signedGap(c.s ?? from, from, track.length));
+  return from + (Math.min(0, ...gaps) + Math.max(0, ...gaps)) / 2;
+};
 
 /** Points the pirate stream's camera whenever nobody is driving: the lobby, the countdown and the results. */
 export function createDirector(renderer: Renderer, kind: keyof typeof LOBBY_SHARE) {
@@ -56,7 +63,7 @@ export function createDirector(renderer: Renderer, kind: keyof typeof LOBBY_SHAR
     /** The race's camera, or a move away from it while nobody is driving. */
     camera(race: Camera, track: Track | null, cars: readonly CarView[], shot: { countdown: number; round: number; winner: string | null }): Camera {
       if (still || !track) return race;
-      if (phase === "countdown") return openingShot(race, track, cars[0]?.s ?? 0, shot.countdown, shot.round <= 1);
+      if (phase === "countdown") return openingShot(race, track, gridMiddle(track, cars), shot.countdown, shot.round <= 1);
       if (phase === "roundEnd") return winnerShot(race, cars.find((c) => c.id === shot.winner && c.alive) ?? null, elapsed());
       return race;
     },

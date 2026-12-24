@@ -1,6 +1,6 @@
 .local-lobby { position: absolute; inset: 0; pointer-events: auto; }
 .local-lobby .lobby-head { position: absolute; left: calc(74 * var(--u)); top: calc(0 * var(--u)); }
-.local-lobby .lobby-now { top: calc(6 * var(--u)); }
+.local-lobby .lobby-now { top: auto; bottom: calc(256 * var(--u)); }
 .local .online-center { inset: calc(74 * var(--u)) 0 0 0; }
 .local-settings { position: absolute; left: calc(74 * var(--u)); top: calc(176 * var(--u)); width: calc(590 * var(--u)); display: flex; flex-direction: column; gap: calc(6 * var(--u)); font-size: calc(28 * var(--u)); }
 .local-settings .local-menu .selector-label { flex: 1; }
