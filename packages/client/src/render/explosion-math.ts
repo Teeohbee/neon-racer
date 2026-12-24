@@ -1,8 +1,8 @@
 import { mixColor } from "./neon";
 
 export const DEBRIS = { count: 150, drag: 2.4, gravity: 140, speedMin: 120, speedMax: 1050, lifeMin: 0.55, lifeMax: 1.5, streak: 0.035, hot: 0.3 };
-export const RING = { life: 0.55, radius: 460, flash: 0.12, flashRadius: 190 };
-export const FALL_POP = 0.6;
+export const RING = { life: 0.55, radius: 460, flash: 0.07, flashRadius: 140 };
+export const FALL_POP = 0.32;
 
 export interface Debris {
   x: Float32Array;
@@ -49,11 +49,11 @@ export const flashAlpha = (age: number) => Math.max(0, 1 - age / RING.flash);
 
 export const FIRE = { life: 0.62, smoke: 1.5, hot: 0xfff3d6, flame: 0xff9a2e, soot: 0x14121c };
 
-/** Fire's colour as it cools: white hot, then flame, then the car's own colour. */
+/** Fire's colour as it cools: white hot, then flame, then tinged with the car's own colour. */
 export function fireColor(age: number, own: number): number {
   const p = Math.max(0, Math.min(1, age / FIRE.life));
-  if (p < 0.25) return mixColor(FIRE.hot, FIRE.flame, p / 0.25);
-  return mixColor(FIRE.flame, own, Math.min(1, (p - 0.25) / 0.4));
+  if (p < 0.12) return mixColor(FIRE.hot, FIRE.flame, p / 0.12);
+  return mixColor(FIRE.flame, own, 0.6 * Math.min(1, (p - 0.12) / 0.6));
 }
 
 /** How far a puff has billowed, 0 to 1. Starts part-way out, because the blast freezes on its first frame. */

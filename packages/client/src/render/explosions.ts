@@ -175,15 +175,15 @@ export function createExplosions(layers: ExplosionLayers): Explosions {
       const px = fx + p.dx * out;
       const py = fy + p.dy * out;
       const size = p.size * scale * billow(own, FIRE.life * 0.8);
-      place(p.fire, px, py, size, own < 0 ? 0 : (p.reach ? 0.42 : 0.7) * fireAlpha(own));
+      place(p.fire, px, py, size, own < 0 ? 0 : (p.reach ? 0.3 : 0.34) * fireAlpha(own));
       p.fire.rotation += p.spin * dt;
       p.smoke.rotation -= p.spin * 0.6 * dt;
       p.fire.tint = fireColor(own + p.reach * 0.0022, b.color);
       place(p.smoke, px + p.dx * age * 26, py + p.dy * age * 26, size * (1.15 + age * 0.4), 0.8 * smokeAlpha(own));
     }
     place(b.flash, x, y, 2 * RING.flashRadius * scale, flashAlpha(age));
-    place(b.flare, x, y, FLARE.length * scale, 0.8 * Math.max(0, 1 - age / FLARE.life), FLARE.height * scale);
-    place(b.wave, x, y, 2 * ringRadius(age, scale), 0.9 * ringAlpha(age));
+    place(b.flare, x, y, FLARE.length * scale, 0.6 * Math.max(0, 1 - age / FLARE.life), FLARE.height * scale);
+    place(b.wave, x, y, 2 * ringRadius(age, scale), 0.5 * ringAlpha(age));
     const mark = Math.max(0, 1 - age / SCORCH.life);
     place(b.scorch, fx, fy, SCORCH.size * scale, 0.85 * Math.min(1, age * 8) * Math.min(1, mark * 2));
     place(b.embers, fx, fy, SCORCH.size * 0.8 * scale, 0.9 * Math.max(0, 1 - age / SCORCH.embers) ** 2);
@@ -202,7 +202,7 @@ export function createExplosions(layers: ExplosionLayers): Explosions {
       const from = slot * DEBRIS.count;
       Object.assign(b, { x, y, vx, vy, color, core: coreColor(color), scale, age: 0, count: Math.max(1, Math.min(DEBRIS.count, Math.round(DEBRIS.count * scale))) });
       (upper ? layers.upperFire : layers.fire).addChild(b.fire);
-      b.wave.tint = mixColor(color, 0xffffff, 0.25);
+      b.wave.tint = mixColor(color, 0xffffff, 0.7);
       b.flash.tint = FIRE.hot;
       b.flare.tint = coreColor(color);
       b.scorch.tint = 0x000000;

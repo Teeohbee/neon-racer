@@ -62,9 +62,11 @@ describe("shockwave ring", () => {
 });
 
 describe("fireball", () => {
-  it("cools from white heat to the car's own colour", () => {
+  it("cools from white heat to flame tinged with the car's own colour", () => {
+    const red = (c: number) => c >> 16;
     expect(fireColor(0, 0x00f0ff)).toBe(FIRE.hot);
-    expect(fireColor(FIRE.life, 0x00f0ff)).toBe(0x00f0ff);
+    expect(red(fireColor(FIRE.life, 0x00f0ff))).toBeLessThan(red(FIRE.flame));
+    expect(red(fireColor(FIRE.life, 0x00f0ff))).toBeGreaterThan(0);
   });
 
   it("is already part-way out on its first frame and only grows", () => {

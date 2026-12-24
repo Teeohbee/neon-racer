@@ -47,15 +47,14 @@ export function puffTexture(size = 192, seed = 11): Texture {
   return Texture.from(c);
 }
 
-/** A pressure wave: a crisp outer rim with light falling away inside it. */
+/** A pressure wave: a soft rim with nothing inside it, so it never looks like a zone. */
 export function waveTexture(size = 512): Texture {
   const [c, ctx] = canvas(size, size);
   const r = size / 2;
   const g = ctx.createRadialGradient(r, r, 0, r, r, r);
   g.addColorStop(0, "rgba(255,255,255,0)");
-  g.addColorStop(0.6, "rgba(255,255,255,0.02)");
-  g.addColorStop(0.86, "rgba(255,255,255,0.2)");
-  g.addColorStop(0.95, "rgba(255,255,255,0.95)");
+  g.addColorStop(0.84, "rgba(255,255,255,0)");
+  g.addColorStop(0.95, "rgba(255,255,255,0.85)");
   g.addColorStop(1, "rgba(255,255,255,0)");
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, size, size);

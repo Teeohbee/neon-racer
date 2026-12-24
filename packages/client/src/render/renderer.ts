@@ -40,7 +40,7 @@ const TRAIL_STEP = 7;
 const TRAIL_BUCKETS = 6;
 const HAZARD_FADE = 0.6;
 const SLAM = 0.4;
-const CLASH = 0.14;
+const CLASH = 0.1;
 const ICE_RING = 38;
 const GROUND_MARGIN = 3000;
 const DEFAULT_EDGES: readonly [number, number] = [UI.edgeLeft, UI.edgeRight];
@@ -255,8 +255,8 @@ export function createRenderer(app: Application): Renderer {
   const falls = createFallLayer((color) => garage.build(color).view, (x, y, color) => {
     explosions.explode({ x, y, color, scale: FALL_POP });
     warp.shockwave(x, y, -FALL_POP);
-    swell.kick(FALL_POP);
-    lighting.flash(x, y, color, 1.2);
+    swell.kick(FALL_POP / 2);
+    lighting.flash(x, y, color, 0.6);
   });
   fxLayer.addChildAt(falls.view, fxLayer.getChildIndex(carsLayer));
   const bridgeShadow = new Graphics();
@@ -589,14 +589,14 @@ export function createRenderer(app: Application): Renderer {
     slams = slams.filter((p) => (p.age += dt) < SLAM);
     for (const p of slams) {
       const k = p.age / SLAM;
-      hazardG.circle(p.x, p.y, p.radius).fill({ color: 0xffffff, alpha: 0.55 * (1 - k) ** 3 });
-      neonStroke(hazardG, (g) => g.circle(p.x, p.y, p.radius * (1 + 0.4 * (1 - (1 - k) ** 3))), { width: 14 * (1 - k) + 1, color: p.color, alpha: (1 - k) ** 1.5 });
+      hazardG.circle(p.x, p.y, p.radius).fill({ color: 0xffffff, alpha: 0.22 * (1 - k) ** 3 });
+      neonStroke(hazardG, (g) => g.circle(p.x, p.y, p.radius), { width: 16 * (1 - k) + 1, color: p.color, alpha: (1 - k) ** 1.5 });
     }
   };
 
   /** Metal on metal: a spiked flash where two cars, or a car and a block, meet. */
   const clash = (x: number, y: number, strength: number) => {
-    clashes.push({ x, y, size: 26 + 60 * strength, turn: Math.random() * Math.PI, age: 0 });
+    clashes.push({ x, y, size: 14 + 34 * strength, turn: Math.random() * Math.PI, age: 0 });
     lighting.flash(x, y, LIGHT.headlight, 0.25 + 0.5 * strength);
   };
 
@@ -748,7 +748,7 @@ export function createRenderer(app: Application): Renderer {
       if (by === "line") dissolve.add(x, y, color, car?.angle ?? 0);
       if (!still) refraction.add(x, y, 1);
       warp.shockwave(x, y, 1);
-      swell.kick(1);
+      swell.kick(0.45);
       lighting.flash(x, y, color, 2.2);
     },
 
