@@ -23,6 +23,7 @@ async function tear(swap: () => void) {
     "div",
     { class: "nr-tear", style: `--tear-ms:${TEAR_MS}ms` },
     h("div", { class: "nr-tear-flash" }),
+    h("div", { class: "nr-tear-mark nr-display" }, "Neon", h("b", {}, "//"), "Pirate.tv"),
     ...tearBands(Math.random).map((b) =>
       h("div", { class: "nr-tear-band", style: `top:${b.top}%; height:${b.height}%; --shift:${b.shift}px; animation-delay:${b.delay * TEAR_MS}ms` }),
     ),

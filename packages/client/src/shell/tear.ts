@@ -1,4 +1,4 @@
-export const TEAR_MS = 420;
+export const TEAR_MS = 540;
 export const SWAP_AT = 0.4;
 const BANDS = 7;
 const MAX_SHIFT = 14;
