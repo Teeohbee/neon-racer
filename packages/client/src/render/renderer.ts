@@ -39,6 +39,7 @@ const TRAIL_STEP = 7;
 const TRAIL_BUCKETS = 6;
 const HAZARD_FADE = 0.6;
 const SLAM = 0.4;
+const CLASH = 0.14;
 const ICE_RING = 38;
 const GROUND_MARGIN = 3000;
 const DEFAULT_EDGES: readonly [number, number] = [UI.edgeLeft, UI.edgeRight];
@@ -287,6 +288,7 @@ export function createRenderer(app: Application): Renderer {
   const cars = new Map<string, CarSprite>();
   const trails = new Map<string, CarTrails>();
   const boosting = new Set<string>();
+  let clashes: { x: number; y: number; size: number; turn: number; age: number }[] = [];
   const arming = new Set<number>();
   let slams: { x: number; y: number; radius: number; color: number; age: number }[] = [];
   let sparks: Spark[] = [];
@@ -590,6 +592,26 @@ export function createRenderer(app: Application): Renderer {
     }
   };
 
+  /** Metal on metal: a spiked flash where two cars, or a car and a block, meet. */
+  const clash = (x: number, y: number, strength: number) => {
+    clashes.push({ x, y, size: 26 + 60 * strength, turn: Math.random() * Math.PI, age: 0 });
+    lighting.flash(x, y, LIGHT.headlight, 0.25 + 0.5 * strength);
+  };
+
+  const updateClashes = (dt: number) => {
+    clashes = clashes.filter((c) => (c.age += dt) < CLASH);
+    for (const c of clashes) {
+      const k = 1 - c.age / CLASH;
+      const spikes: number[] = [];
+      for (let i = 0; i < 12; i++) {
+        const a = c.turn + (i / 12) * Math.PI * 2;
+        const r = c.size * (i % 2 ? 0.16 : i % 4 ? 0.6 : 1) * (0.4 + 0.6 * k);
+        spikes.push(c.x + Math.cos(a) * r, c.y + Math.sin(a) * r);
+      }
+      sparksG.poly(spikes, true).fill({ color: LIGHT.headlight, alpha: k });
+    }
+  };
+
   const updateLaunches = (views: CarView[]) => {
     for (const car of views) {
       const on = car.alive && car.boosting && !car.frozen;
@@ -669,8 +691,12 @@ export function createRenderer(app: Application): Renderer {
       drawAims([frame.aim, ...(frame.aims ?? [])], t);
       const contacts = trackContacts(frame.cars, frame.hazards, frame.now, frame.contact === true, dt);
       sparks.push(...contacts.sparks);
-      for (const c of contacts.impacts) impactAt(c.x, c.y, c.strength);
+      for (const c of contacts.impacts) {
+        impactAt(c.x, c.y, c.strength);
+        clash(c.x, c.y, c.strength);
+      }
       updateSparks(dt);
+      updateClashes(dt);
       explosions.update(dt);
       dissolve.update(dt, t);
       falls.update(dt);
