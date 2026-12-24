@@ -1,5 +1,6 @@
 import { audio, audioSettingsWidget } from "./audio";
 import { displaySettingsWidget } from "./display-widget";
+import { padPrompt } from "./controller/glyphs";
 import { h } from "./dom";
 import { createKeyNav } from "./shell/keynav";
 import { dialog, notify } from "./shell/notice";
@@ -15,14 +16,13 @@ export interface MenuChoice {
   room?: string;
 }
 
-const logo = (word: string, cls: string, offset: number) =>
-  h("span", { class: `title-word ${cls}` }, ...[...word].map((ch, i) => h("span", { class: "title-letter", style: `--i:${offset + i}` }, ch)));
-
 export interface MenuOptions {
   /** Leave out Online play, for the Steam build. */
   offline?: boolean;
   /** Offers a Quit game button, where the game can close itself (the Steam build). */
   quitGame?: () => void;
+  /** Captions the race running behind the menu. */
+  nowShowing?: HTMLElement;
 }
 
 export function showMenu(ui: HTMLElement, opts: MenuOptions, onChoose: (choice: MenuChoice) => void, notice?: string): () => void {
@@ -50,30 +50,28 @@ export function showMenu(ui: HTMLElement, opts: MenuOptions, onChoose: (choice: 
     onChoose({ kind, name: trimmed || "Racer", room: code.value.trim().toUpperCase() });
   };
 
-  const field = h("label", { class: "title-field" }, h("span", { class: "nr-label" }, "Racer"), name);
-  const panel = h("div", { class: "panel title-panel" });
+  const field = h("label", { class: "title-field" }, name, h("span", { class: "nr-label" }, "Your name"));
+  const panel = h("div", { class: "title-panel" });
   const fill = () =>
     panel.replaceChildren(
       ...(invited
         ? [
             field,
             h("button", { class: "nr-btn primary big", onclick: () => choose("join") }, `Join ${invited}`),
-            h("p", { class: "nr-hint title-keys" }, "Enter join · M mute"),
             h("button", { class: "title-leave", onclick: () => leaveInvite() }, "Main menu"),
           ]
         : opts.offline
           ? [
               h("button", { class: "nr-btn primary big", onclick: () => choose("local") }, "Local play"),
-              ...(opts.quitGame ? [h("button", { class: "nr-btn title-practice", onclick: () => opts.quitGame!() }, "Quit game")] : []),
+              ...(opts.quitGame ? [h("button", { class: "nr-btn", onclick: () => opts.quitGame!() }, "Quit game")] : []),
               h("div", { class: "menu-audio" }, settings.el, displaySettings.el),
             ]
           : [
             field,
             h("button", { class: "nr-btn primary big", onclick: () => choose("create") }, "Create room"),
             h("div", { class: "title-join" }, code, h("button", { class: "nr-btn", onclick: () => choose("join") }, "Join room")),
-            h("button", { class: "nr-btn title-practice", onclick: () => choose("local") }, "Local play"),
-            ...(opts.quitGame ? [h("button", { class: "nr-btn title-practice", onclick: () => opts.quitGame!() }, "Quit game")] : []),
-            h("p", { class: "nr-hint title-keys" }, "↑↓ select · Enter go · M mute"),
+            h("button", { class: "nr-btn", onclick: () => choose("local") }, "Local play"),
+            ...(opts.quitGame ? [h("button", { class: "nr-btn", onclick: () => opts.quitGame!() }, "Quit game")] : []),
             h("div", { class: "menu-audio" }, settings.el, displaySettings.el),
           ]),
     );
@@ -89,10 +87,18 @@ export function showMenu(ui: HTMLElement, opts: MenuOptions, onChoose: (choice: 
   const root = h(
     "div",
     { class: "online menu title-screen" },
-    h("h1", { class: "title-logo", ariaLabel: "High Rollers" }, logo("HIGH", "high", 0), logo("ROLLERS", "rollers", 4)),
-    h("p", { class: "title-tagline" }, "Okay, let's go!"),
-    panel,
-    opts.offline ? null : h("p", { class: "nr-hint title-drive" }, "Drive: WASD / arrows · Shift handbrake"),
+    h("div", { class: "title-ident" }, h("span", { class: "nr-tag" }, "On air"), h("span", {}, "Tonight's race, stolen for you")),
+    h(
+      "div",
+      { class: "title-main" },
+      h("h1", { class: "title-logo", ariaLabel: "High Rollers" }, h("span", { class: "title-word" }, "High"), h("span", { class: "title-word" }, h("span", { class: "title-half upper" }, "Rollers"), h("span", { class: "title-half lower" }, "Rollers")), h("span", { class: "title-cut" })),
+      h("p", { class: "title-tagline" }, "Okay, let's go!"),
+      panel,
+    ),
+    opts.offline
+      ? h("div", { class: "nr-hint title-foot pad-prompts" }, padPrompt("dpad", "Move"), padPrompt("a", "Choose"))
+      : h("p", { class: "nr-hint title-foot" }, "Arrows move, Enter chooses, M mutes. Drive with WASD or arrows, Shift is the handbrake."),
+    opts.nowShowing ?? null,
   );
   const onKey = (e: KeyboardEvent) => {
     if (e.key === "Enter" && e.target instanceof HTMLInputElement && e.target.type !== "range") choose(invited || code.value.trim() ? "join" : "create");

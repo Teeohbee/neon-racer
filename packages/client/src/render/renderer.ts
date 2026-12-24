@@ -345,7 +345,7 @@ export function createRenderer(app: Application): Renderer {
       spriteRoot.addChild(ice, body.view, tail, you);
       carsLayer.addChild(spriteRoot);
       glows.attach(body.glow);
-      const label = new Text({ text: car.name, style: { fontFamily: "ui-monospace, Menlo, monospace", fontSize: 15, fill: car.color, fontWeight: "700", stroke: { color: 0x05060c, width: 4, join: "round" } } });
+      const label = new Text({ text: car.name, style: { fontFamily: "Saira, system-ui, sans-serif", fontSize: 18, fill: car.color, fontWeight: "700", stroke: { color: 0x05060c, width: 4, join: "round" } } });
       label.anchor.set(0.5, 1);
       labelLayer.addChild(label);
       sprite = { root: spriteRoot, body, angle: car.angle, lean: 0, lift: 0, ice, tail, you, label, color: car.color, name: car.name };
@@ -396,7 +396,7 @@ export function createRenderer(app: Application): Renderer {
       sprite.you.scale.set(ui);
       sprite.you.position.set(0, -(30 + 4 * Math.sin(t * 5)) * ui);
       sprite.label.scale.set(ui);
-      boxes.push({ id: car.id, x: car.x, y: car.y - (car.isYou ? 44 : 26) * ui, w: sprite.label.width + 6 * ui, h: 15 * ui, first: car.isYou });
+      boxes.push({ id: car.id, x: car.x, y: car.y - (car.isYou ? 44 : 26) * ui, w: sprite.label.width + 6 * ui, h: 18 * ui, first: car.isYou });
     }
     const lifts = stackLabels(boxes);
     for (const box of boxes) {

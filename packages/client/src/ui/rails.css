@@ -1,0 +1,10 @@
+.rail { position: fixed; top: 0; bottom: 0; width: var(--view-x, 0px); overflow: hidden; pointer-events: none; color: var(--nr-paper); background: var(--nr-ink); font-family: var(--nr-font); }
+.rail.left { left: 0; border-right: calc(4 * var(--u)) solid var(--nr-signal); box-sizing: border-box; }
+.rail.right { right: 0; border-left: calc(1 * var(--u)) solid var(--nr-line-dim); box-sizing: border-box; }
+.rail-mark { position: absolute; left: 50%; top: 50%; white-space: nowrap; transform: translate(-50%, -50%) rotate(-90deg); font-style: italic; font-weight: 900; font-stretch: 50%; font-size: min(calc(var(--view-x, 0px) * 0.82), calc(84 * var(--u))); line-height: 1; }
+.rail-mark b { font-weight: inherit; color: var(--nr-signal); }
+.rail-clock { position: absolute; left: 0; right: 0; bottom: calc(22 * var(--u)); text-align: center; font-size: min(calc(var(--view-x, 0px) * 0.2), var(--nr-text-md)); font-weight: 600; font-stretch: 75%; font-variant-numeric: tabular-nums; }
+.rail-meter { position: absolute; left: 36%; right: 36%; top: calc(24 * var(--u)); bottom: calc(24 * var(--u)); display: flex; flex-direction: column-reverse; gap: calc(6 * var(--u)); }
+.rail-meter i { flex: 1; background: #1c1e2b; }
+.rail-meter i.lit { background: #5b5d70; }
+.rail-meter i.lit.hot { background: var(--nr-signal); }

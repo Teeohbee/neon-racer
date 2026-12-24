@@ -1,7 +1,8 @@
 import type { Application, Ticker } from "pixi.js";
-import { botInput, bridgeAt, buildTrack, fellOffAt, gridSlots, newBotMind, pointAt, PRESET_TRACKS, RUNNERS, speedOf, stepCamera, stepWorldCar, type Camera, type CarState, type Track } from "@neon/sim";
+import { VIEW, botInput, bridgeAt, buildTrack, fellOffAt, gridSlots, newBotMind, pointAt, PRESET_TRACKS, RUNNERS, speedOf, stepCamera, stepWorldCar, type Camera, type CarState, type Track } from "@neon/sim";
 import { TrackFollower } from "../net/track-follower";
 import { onBoostPad } from "../render/boost-fx";
+import { GLITCH } from "../render/glitch-math";
 import { PLAYER_COLORS } from "../render/palette";
 import { createRenderer } from "../render/renderer";
 import type { CarView } from "../render/types";
@@ -10,13 +11,15 @@ import { blendCar, createFixedStep } from "./fixed-step";
 
 const DT = 1 / 60;
 const MAX_FRAME = 0.1;
-const SCALE = 1.35;
+const SCALE = 0.72;
+/** The menu covers the left, so the race is framed this share of the picture to the right. */
+const OFFSET = 0.17;
 const RESPAWN_BACK = 220;
 const DRIFT_LATERAL = 120;
 // A few Runners picked at random, so the title screen shows the bots you'll race.
 const FIELD = [...RUNNERS].sort(() => Math.random() - 0.5);
 
-export function startAttract(app: Application): { stop(): void } {
+export function startAttract(app: Application, onTrack: (name: string) => void = () => {}): { stop(): void } {
   const renderer = createRenderer(app);
   const firstTrack = Math.floor(Math.random() * PRESET_TRACKS.length);
   const field = FIELD.slice(0, ATTRACT.cars);
@@ -25,6 +28,7 @@ export function startAttract(app: Application): { stop(): void } {
   const clock = createFixedStep(DT, MAX_FRAME);
   let round = -1;
   let track: Track;
+  let trackName = "";
   let cars: CarState[] = [];
   // Each car's state one step back, to draw between: a car that respawns starts both at its new spot.
   let prev: CarState[] = [];
@@ -34,6 +38,9 @@ export function startAttract(app: Application): { stop(): void } {
   const load = (index: number) => {
     const preset = PRESET_TRACKS[index]!;
     track = buildTrack(preset.points, preset.features);
+    trackName = preset.name;
+    onTrack(trackName);
+    renderer.glitch(GLITCH.phase);
     cars = gridSlots(track, field.length).map((s) => ({ x: s.x, y: s.y, angle: s.angle, vx: 0, vy: 0 }));
     prev = cars;
     camera = { x: cars[0]!.x, y: cars[0]!.y, scale: SCALE };
@@ -85,7 +92,8 @@ export function startAttract(app: Application): { stop(): void } {
     });
     const drawn = cars.map((car, i) => blendCar(prev[i] ?? car, car, t));
     camera = stepCamera(camera, drawn[shot.focus]!, frame, SCALE);
-    renderer.render({ camera, track, trackName: null, cars: drawn.map(view), hazards: [], now: elapsed, aim: null, dangerLine: null });
+    const framed = { ...camera, x: camera.x - OFFSET * VIEW.width * camera.scale };
+    renderer.render({ camera: framed, track, trackName, cars: drawn.map(view), hazards: [], now: elapsed, aim: null, dangerLine: null, contact: true });
   };
 
   app.ticker.add(tick);

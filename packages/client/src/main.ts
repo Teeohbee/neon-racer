@@ -12,6 +12,8 @@ import { startPractice } from "./practice";
 import { startLocalPlay } from "./local/local-play";
 import { startAttract } from "./shell/attract";
 import { glitchSwap } from "./shell/transition";
+import { createNowShowing } from "./ui/now-showing";
+import { mountRails } from "./ui/rails";
 import { bindViewRect } from "./view-rect";
 import { startControllerHub } from "./controller/hub";
 import { bindControllerMenus, KEYBOARD_CONTROLLER_ID, noController } from "./controller/menu-bridge";
@@ -21,12 +23,15 @@ import { browserGamepads } from "./controller/poller";
 import { combinePadSources, keyboardPadSource } from "./controller/keyboard-pad";
 
 const app = new Application();
+// Names on the road are drawn once as textures, so the typeface has to be there first.
+await Promise.all([document.fonts.load("700 16px Saira"), document.fonts.load("italic 900 16px Saira")]).catch(() => {});
 await app.init({ resizeTo: window, background: "#05060d", antialias: true });
 document.getElementById("stage")!.appendChild(app.canvas);
 // Reports go to the game server, which the Steam build doesn't have.
 if (!STEAM_BUILD) bindReporting(app);
 const ui = document.getElementById("ui")!;
 bindViewRect(document.documentElement);
+mountRails(ui);
 
 bindAudioMuteKey();
 bindFpsOverlay(ui);
@@ -41,9 +46,10 @@ if (STEAM_BUILD) audio.unlock();
 function menu(notice?: string) {
   audio.music.setMood("lobby");
   releaseMenus();
-  const attract = startAttract(app);
+  const nowShowing = createNowShowing();
+  const attract = startAttract(app, nowShowing.show);
   let chosen = false;
-  const close = showMenu(ui, { quitGame, offline: STEAM_BUILD }, (choice) => {
+  const close = showMenu(ui, { quitGame, offline: STEAM_BUILD, nowShowing: nowShowing.el }, (choice) => {
     if (chosen) return;
     chosen = true;
     void glitchSwap(() => {

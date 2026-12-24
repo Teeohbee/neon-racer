@@ -5,6 +5,7 @@ import { ChatFeed, chatLine, isUrgent, mergeKills, type ChatLine, type StreamEve
 import { RaceWatch, signedGap } from "./race-watch";
 import { hash01, seedFrom } from "./stream-seed";
 import { createViewerModel, formatClock, formatViewers, type Hype } from "./viewers";
+import { setExcitement } from "./rails";
 import "./stream-hud.css";
 
 const STREAMING = new Set<Phase>(["countdown", "race", "roundEnd"]);
@@ -15,6 +16,7 @@ const AMBIENT_CHANCE = 0.6;
 const WATCH_FROM = 3;
 const REC_SPAN = 5400;
 const LOW_BITRATE = 3;
+const FULL_BITRATE = 6.5;
 
 export interface StreamFrame {
   cars: CarView[];
@@ -67,6 +69,7 @@ export function createStreamHud(root: HTMLElement, top: HTMLElement, nameOf: (id
     viewers.textContent = formatViewers(model.count(t));
     bitrate.textContent = `${rate.toFixed(1)} Mbps`;
     clock.textContent = formatClock(hash01(seed, 7) * REC_SPAN + (performance.now() - startedAt) / 1000);
+    setExcitement(1 - rate / FULL_BITRATE);
     badge.classList.toggle("hot", rate < LOW_BITRATE);
     bitrate.classList.toggle("dip", rate < LOW_BITRATE);
   }
@@ -165,6 +168,7 @@ export function createStreamHud(root: HTMLElement, top: HTMLElement, nameOf: (id
     },
     dispose() {
       clearTimeout(alertTimer);
+      setExcitement(0);
       root.classList.remove("streaming");
       badge.remove();
       chat.remove();

@@ -258,7 +258,7 @@ function drawHack(g: Graphics, hack: Hack, x: number, y: number, tick: number) {
 function createCard() {
   const view = new Container();
   const band = new Graphics();
-  const text = new Text({ text: "SIGNAL LOST", style: { fontFamily: "ui-monospace, Menlo, monospace", fontSize: CARD_FONT, fontWeight: "700", fill: 0xffffff, letterSpacing: 10 } });
+  const text = new Text({ text: "SIGNAL LOST", style: { fontFamily: "Saira, system-ui, sans-serif", fontStyle: "italic", fontSize: CARD_FONT, fontWeight: "900", fill: 0xffffff, letterSpacing: 2 } });
   text.anchor.set(0.5);
   view.addChild(band, text);
   view.visible = false;
@@ -318,7 +318,7 @@ export function createGlitchFx() {
 
     hack(h: HackStart) {
       const word = hackWord(h.id);
-      const label = new Text({ text: "", style: { fontFamily: "ui-monospace, Menlo, monospace", fontSize: 15, fontWeight: "700", fill: h.color } });
+      const label = new Text({ text: "", style: { fontFamily: "Saira, system-ui, sans-serif", fontSize: 18, fontWeight: "700", fill: h.color } });
       label.anchor.set(0, 1);
       glyphs.addChild(label);
       hacks.push({ x: h.x, y: h.y, radius: h.radius, color: h.color, seed: h.id, targetId: h.targetId, age: 0, word, label });
