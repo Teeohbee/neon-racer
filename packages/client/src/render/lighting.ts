@@ -40,6 +40,8 @@ export interface LightFrame {
   dt: number;
   t: number;
   dangerLine: number | null;
+  /** The line is speeding up, so it throws more light. */
+  sudden: boolean;
   ambient: number | null;
   edges: readonly [number, number];
   extra: readonly { x: number; y: number; size: number; color: number; alpha: number }[];
@@ -233,7 +235,7 @@ export function createLighting(app: Application): Lighting {
         if (frame.dangerLine !== null) {
           const pulse = 0.85 + 0.15 * Math.sin(frame.t * 9);
           const [dx, dy] = pointAt(currentTrack, frame.dangerLine);
-          light(soft, dx, dy, 620, LIGHT.danger, pulse);
+          light(soft, dx, dy, frame.sudden ? 1150 : 620, LIGHT.danger, pulse);
           for (const side of [-1, 1]) {
             const [ex, ey] = acrossTrack(currentTrack, frame.dangerLine, side * (TRACK_WIDTH / 2 + 70));
             light(soft, ex, ey, 220, LIGHT.danger, pulse);

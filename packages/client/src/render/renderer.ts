@@ -1,5 +1,5 @@
 import { Application, Container, Graphics, RenderLayer, Text, TilingSprite } from "pixi.js";
-import { pointAt, TRACK_WIDTH, VIEW, WORLD, type Camera, type Hazard, type Point, type Track } from "@neon/sim";
+import { pointAt, SUDDEN_DEATH_AT, TRACK_WIDTH, VIEW, WORLD, type Camera, type Hazard, type Point, type Track } from "@neon/sim";
 import { flat, offsetLoop } from "./geometry";
 import { chevronAlpha, CHEVRONS, drawBoostChevrons, drawDangerLine, drawTrackEdges, drawTrackSurface, drawVoid } from "./features";
 import { createBloom } from "./bloom";
@@ -11,6 +11,7 @@ import { CAR_LENGTH, CAR_WIDTH, createGarage, type CarBody } from "./car-art";
 import { createLightTrails } from "./light-trails";
 import { stackLabels, type LabelBox } from "./labels";
 import { createContactTracker } from "./contacts";
+import { drawDeadRoad } from "./dead-road";
 import { createDissolve } from "./dissolve";
 import { createExplosions } from "./explosions";
 import { FALL_POP } from "./explosion-math";
@@ -235,10 +236,11 @@ export function createRenderer(app: Application): Renderer {
   const sparksG = new Graphics();
   const boostLayers = Array.from({ length: CHEVRONS }, () => new Graphics());
   const dangerG = new Graphics();
+  const deadG = new Graphics();
   const glitch = createGlitchFx();
   const garage = createGarage();
   const boostFx = createBoostFx({ length: CAR_LENGTH, width: CAR_WIDTH }, garage.ghost);
-  fxLayer.addChild(sceneryGlow, edgesG, ...boostLayers, dangerG, hazardG, glitch.marks, sketchG, slipstreamG, boostFx.view, carsLayer, aimG, sparksG);
+  fxLayer.addChild(sceneryGlow, edgesG, ...boostLayers, deadG, dangerG, hazardG, glitch.marks, sketchG, slipstreamG, boostFx.view, carsLayer, aimG, sparksG);
   const reflections = createReflections();
   fxLayer.addChildAt(reflections.view, 0);
   const scorchLayer = new Container();
@@ -705,7 +707,9 @@ export function createRenderer(app: Application): Renderer {
       scenery.update(camera, t, dt, { w: fit.sw, h: fit.sh, zoom: fit.base / camera.scale }, lighting.view.texture);
       const skyFlashes = weather.update(frame.sketch ? null : scenery.weather(), { x: fit.vx, y: fit.vy, w: fit.vw, h: fit.vh, zoom: fit.base / camera.scale }, camera, t, { seed: frame.trackName ?? "", now: frame.now });
       boostLayers.forEach((g, k) => (g.alpha = chevronAlpha(k, t)));
-      drawDangerLine(dangerG, frame.track, frame.dangerLine, t);
+      const sudden = frame.dangerLine != null && frame.now > SUDDEN_DEATH_AT;
+      drawDeadRoad(deadG, frame.track, frame.dangerLine, t);
+      drawDangerLine(dangerG, frame.track, frame.dangerLine, t, sudden);
       const extraLights = scenery.lights();
       for (const f of skyFlashes) {
         const zoom = fit.base / camera.scale;
@@ -715,7 +719,7 @@ export function createRenderer(app: Application): Renderer {
       const zoomNow = fit.base / camera.scale;
       refraction.update(dt, zoomNow, (x, y) => [fit.sw / 2 + (x - camera.x) * zoomNow, fit.sh / 2 + (y - camera.y) * zoomNow]);
       postfx.update({ w: fit.sw, h: fit.sh }, { x: fit.vx, y: fit.vy, w: fit.vw, h: fit.vh }, dt);
-      lighting.update({ edges, ambient: scenery.ambient(), extra: extraLights, dangerLine: frame.dangerLine ?? null, t, camera, base: fit.base, sw: fit.sw, sh: fit.sh, track: frame.track, cars: frame.cars, hazards: frame.hazards, now: frame.now, aim: frame.aim ?? frame.aims?.[0], bright: frame.sketch !== undefined, dt });
+      lighting.update({ edges, ambient: scenery.ambient(), extra: extraLights, dangerLine: frame.dangerLine ?? null, sudden, t, camera, base: fit.base, sw: fit.sw, sh: fit.sh, track: frame.track, cars: frame.cars, hazards: frame.hazards, now: frame.now, aim: frame.aim ?? frame.aims?.[0], bright: frame.sketch !== undefined, dt });
       bloom.render(fit.sw, fit.sh);
       jolt = release(jolt);
     },

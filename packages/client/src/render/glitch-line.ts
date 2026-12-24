@@ -7,6 +7,7 @@ const HALF = TRACK_WIDTH / 2 + 70;
 const CELL = 14;
 const ROW = 16;
 const ROWS = 10;
+const SUDDEN_ROWS = 17;
 const COLS = Math.ceil((HALF * 2) / CELL);
 const TICK_RATE = 18;
 const SEGMENT = 4;
@@ -19,13 +20,13 @@ function cellGroup(h: number, density: number, pick: number): number {
   return h < density * 0.18 ? 1 : 0;
 }
 
-function drawWake(g: Graphics, track: Track, s: number, tick: number, surge: number) {
-  for (let row = ROWS - 1; row >= 0; row--) {
+function drawWake(g: Graphics, track: Track, s: number, tick: number, surge: number, rows: number) {
+  for (let row = rows - 1; row >= 0; row--) {
     const [x, y, a] = pointAt(track, s - (row + 0.5) * ROW + surge);
     const tx = Math.cos(a);
     const ty = Math.sin(a);
     const tear = rowTear(row, tick, CELL);
-    const density = glitchDensity(row, ROWS);
+    const density = glitchDensity(row, rows);
     for (const list of groups) list.length = 0;
     for (let col = 0; col < COLS; col++) {
       const h = hash01(col, row, tick);
@@ -42,7 +43,7 @@ function drawWake(g: Graphics, track: Track, s: number, tick: number, surge: num
       const by = tx * w;
       groups[cellGroup(h, density, hash01(col, tick, 13))]!.push([cx - ax - bx, cy - ay - by, cx + ax - bx, cy + ay - by, cx + ax + bx, cy + ay + by, cx - ax + bx, cy - ay + by]);
     }
-    const alpha = row < 2 ? 0.95 : 0.85 * (1 - row / ROWS);
+    const alpha = row < 2 ? 0.95 : 0.85 * (1 - row / rows);
     groups.forEach((list, k) => {
       if (!list.length) return;
       for (const quad of list) g.poly(quad, true);
@@ -74,12 +75,12 @@ function drawFront(g: Graphics, track: Track, s: number, tick: number, pulse: nu
   }
 }
 
-export function drawDangerLine(g: Graphics, track: Track | null, s: number | null | undefined, t: number) {
+export function drawDangerLine(g: Graphics, track: Track | null, s: number | null | undefined, t: number, sudden = false) {
   g.clear();
   if (!track || s === null || s === undefined) return;
   const tick = Math.floor(t * TICK_RATE);
   const surge = hash01(tick, 0, 21) < 0.08 ? (hash01(tick, 0, 22) - 0.5) * ROW : 0;
   const pulse = 0.75 + 0.25 * Math.sin(t * 9);
-  drawWake(g, track, s, tick, surge);
+  drawWake(g, track, s, tick, surge, sudden ? SUDDEN_ROWS : ROWS);
   drawFront(g, track, s, tick, pulse);
 }
