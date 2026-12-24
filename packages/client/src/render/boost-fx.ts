@@ -1,14 +1,14 @@
-import { Container, Graphics, GraphicsContext } from "pixi.js";
+import { Container, Graphics, type Sprite } from "pixi.js";
 import { boostAt, nearestOnTrack, TRACK_WIDTH, type Track } from "@neon/sim";
 import { boostLevel, flicker, seedOf } from "./fx-math";
 import type { CarView } from "./types";
 
-const GHOSTS = 5;
-const GHOST_GAP = 0.035;
-const GHOST_ALPHA = 0.5;
-const FLAME_MIN = 14;
-const FLAME_RANGE = 26;
-const FLAME_HALF = 4.5;
+const GHOSTS = 7;
+const GHOST_GAP = 0.04;
+const GHOST_ALPHA = 0.34;
+const FLAME_MIN = 34;
+const FLAME_RANGE = 34;
+const FLAME_HALF = 5.5;
 
 interface Pose {
   x: number;
@@ -23,7 +23,8 @@ interface BoostCar {
   poses: Pose[];
   head: number;
   sampledAt: number;
-  ghosts: Graphics[];
+  ghosts: Sprite[];
+  color: number;
 }
 
 export interface BoostFx {
@@ -37,34 +38,25 @@ export function onBoostPad(track: Track, x: number, y: number, hint?: number): b
   return near.dist <= TRACK_WIDTH / 2 && boostAt(track, near.s);
 }
 
-function ghostContext(length: number, width: number): GraphicsContext {
-  const hl = length / 2;
-  const hw = width / 2;
-  return new GraphicsContext()
-    .roundRect(-hl, -hw, length, width, 6)
-    .fill({ color: 0xffffff, alpha: 0.25 })
-    .stroke({ width: 2.5, color: 0xffffff })
-    .moveTo(hl - 13, -hw + 3)
-    .lineTo(hl - 9, 0)
-    .lineTo(hl - 13, hw - 3)
-    .stroke({ width: 2, color: 0xffffff, join: "round" });
-}
-
-export function createBoostFx(car: { length: number; width: number }): BoostFx {
+export function createBoostFx(car: { length: number; width: number }, ghost: (color: number) => Sprite): BoostFx {
   const view = new Container();
   const ghostLayer = new Container();
   const flameG = new Graphics();
   view.addChild(ghostLayer, flameG);
-  const ghostShape = ghostContext(car.length, car.width);
   const states = new Map<string, BoostCar>();
 
   const stateFor = (c: CarView): BoostCar => {
     let s = states.get(c.id);
+    if (s && s.color !== c.color) {
+      for (const g of s.ghosts) g.destroy();
+      states.delete(c.id);
+      s = undefined;
+    }
     if (!s) {
-      const ghosts = Array.from({ length: GHOSTS }, () => new Graphics(ghostShape));
+      const ghosts = Array.from({ length: GHOSTS }, () => ghost(c.color));
       ghostLayer.addChild(...ghosts);
       const poses = Array.from({ length: GHOSTS + 1 }, () => ({ x: c.x, y: c.y, angle: c.angle, level: 0 }));
-      s = { level: 0, seed: seedOf(c.id), poses, head: 0, sampledAt: -Infinity, ghosts };
+      s = { level: 0, seed: seedOf(c.id), poses, head: 0, sampledAt: -Infinity, ghosts, color: c.color };
       states.set(c.id, s);
     }
     return s;
@@ -94,7 +86,7 @@ export function createBoostFx(car: { length: number; width: number }): BoostFx {
     }
   };
 
-  const placeGhosts = (c: CarView, s: BoostCar) => {
+  const placeGhosts = (s: BoostCar) => {
     const n = s.poses.length;
     s.ghosts.forEach((g, k) => {
       const pose = s.poses[(s.head - 1 - k + n * 2) % n]!;
@@ -103,7 +95,6 @@ export function createBoostFx(car: { length: number; width: number }): BoostFx {
       if (!g.visible) return;
       g.position.set(pose.x, pose.y);
       g.rotation = pose.angle;
-      g.tint = c.color;
       g.alpha = alpha;
     });
   };
@@ -131,7 +122,7 @@ export function createBoostFx(car: { length: number; width: number }): BoostFx {
           for (const g of s.ghosts) g.visible = false;
           continue;
         }
-        placeGhosts(c, s);
+        placeGhosts(s);
         if (s.level > 0.01) drawFlame(c, s, t);
       }
       for (const [id, s] of states) {
@@ -142,7 +133,6 @@ export function createBoostFx(car: { length: number; width: number }): BoostFx {
     },
     destroy() {
       view.destroy({ children: true });
-      ghostShape.destroy();
       states.clear();
     },
   };

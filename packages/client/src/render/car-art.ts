@@ -141,6 +141,8 @@ export interface CarBody {
 
 export interface Garage {
   build(color: number): CarBody;
+  /** Just the hull, as an after-image. */
+  ghost(color: number): Sprite;
   destroy(): void;
 }
 
@@ -188,6 +190,12 @@ export function createGarage(): Garage {
           canopy.y = amount * 1.6;
         },
       };
+    },
+    ghost(color) {
+      const s = part(art[designFor(color)]!.paint);
+      s.tint = color;
+      s.blendMode = "add";
+      return s;
     },
     destroy() {
       for (const look of art) for (const t of Object.values(look)) t.destroy(true);

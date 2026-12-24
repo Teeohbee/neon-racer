@@ -232,7 +232,8 @@ export function createRenderer(app: Application): Renderer {
   const boostLayers = Array.from({ length: CHEVRONS }, () => new Graphics());
   const dangerG = new Graphics();
   const glitch = createGlitchFx();
-  const boostFx = createBoostFx({ length: CAR_LENGTH, width: CAR_WIDTH });
+  const garage = createGarage();
+  const boostFx = createBoostFx({ length: CAR_LENGTH, width: CAR_WIDTH }, garage.ghost);
   fxLayer.addChild(sceneryGlow, edgesG, ...boostLayers, dangerG, hazardG, glitch.marks, sketchG, slipstreamG, boostFx.view, carsLayer, aimG, sparksG);
   const reflections = createReflections();
   fxLayer.addChildAt(reflections.view, 0);
@@ -242,7 +243,6 @@ export function createRenderer(app: Application): Renderer {
   const upperFireLayer = new Container();
   const explosions = createExplosions({ ground: scorchLayer, fire: fireLayer, upperFire: upperFireLayer });
   fxLayer.addChild(explosions.view);
-  const garage = createGarage();
   const lightTrails = createLightTrails();
   fxLayer.addChildAt(lightTrails.view, fxLayer.getChildIndex(slipstreamG));
   const falls = createFallLayer((color) => garage.build(color).view, (x, y, color) => {
@@ -278,6 +278,7 @@ export function createRenderer(app: Application): Renderer {
 
   const cars = new Map<string, CarSprite>();
   const trails = new Map<string, CarTrails>();
+  const boosting = new Set<string>();
   let sparks: Spark[] = [];
   let currentTrack: Track | null = null;
   let currentEdges: readonly [number, number] = DEFAULT_EDGES;
@@ -537,6 +538,28 @@ export function createRenderer(app: Application): Renderer {
     aimG.moveTo(aim.x - arm, aim.y).lineTo(aim.x + arm, aim.y).moveTo(aim.x, aim.y - arm).lineTo(aim.x, aim.y + arm).stroke({ width: 2 * px, color: aim.tint ?? color, alpha: aim.tint === undefined ? alpha : 1 });
   };
 
+  /** The kick as a car hits a boost pad: sparks thrown back and light on the road. */
+  const launch = (car: CarView) => {
+    const x = car.x - Math.cos(car.angle) * CAR_LENGTH * 0.5;
+    const y = car.y - Math.sin(car.angle) * CAR_LENGTH * 0.5;
+    for (let i = 0; i < 30; i++) {
+      const a = car.angle + Math.PI + (Math.random() - 0.5) * 1.1;
+      const speed = 200 + Math.random() * 620;
+      const max = 0.25 + Math.random() * 0.4;
+      sparks.push({ x, y, vx: Math.cos(a) * speed + Math.cos(car.angle) * car.speed * 0.4, vy: Math.sin(a) * speed + Math.sin(car.angle) * car.speed * 0.4, life: max, max, color: i % 3 ? LIGHT.boost : car.color });
+    }
+    lighting.flash(car.x, car.y, LIGHT.boost, 0.9);
+  };
+
+  const updateLaunches = (views: CarView[]) => {
+    for (const car of views) {
+      const on = car.alive && car.boosting && !car.frozen;
+      if (on && !boosting.has(car.id)) launch(car);
+      if (on) boosting.add(car.id);
+      else boosting.delete(car.id);
+    }
+  };
+
   const updateSparks = (dt: number) => {
     sparksG.clear();
     sparks = sparks.filter((p) => (p.life -= dt) > 0);
@@ -593,6 +616,7 @@ export function createRenderer(app: Application): Renderer {
 
       lastCars = frame.cars;
       updateTrails(frame.cars, t);
+      updateLaunches(frame.cars);
       boostFx.update(frame.cars, t, dt);
       updateCars(frame.cars, t, dt);
       lightTrails.update(frame.cars, t);
