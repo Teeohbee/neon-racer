@@ -2,7 +2,7 @@ import { mixColor } from "./neon";
 
 export const DEBRIS = { count: 150, drag: 2.4, gravity: 140, speedMin: 120, speedMax: 1050, lifeMin: 0.55, lifeMax: 1.5, streak: 0.035, hot: 0.3 };
 export const RING = { life: 0.55, radius: 460, flash: 0.12, flashRadius: 190 };
-export const FALL_POP = 0.4;
+export const FALL_POP = 0.6;
 
 export interface Debris {
   x: Float32Array;

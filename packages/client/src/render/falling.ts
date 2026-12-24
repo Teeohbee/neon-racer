@@ -1,4 +1,4 @@
-export const FALL = { duration: 0.6, spin: 2.5 * Math.PI, carry: 0.25 };
+export const FALL = { duration: 0.95, spin: 2.2 * Math.PI, carry: 0.3 };
 
 export interface FallStart {
   id: string;
@@ -28,8 +28,8 @@ export function fallPose(start: FallStart, elapsed: number): FallPose {
     x: start.x + start.vx * carry,
     y: start.y + start.vy * carry,
     angle: start.angle + FALL.spin * p * p,
-    scale: 1 - p * p,
-    alpha: 1 - p * Math.sqrt(p),
+    scale: 1 - p * p * (2 - p),
+    alpha: 1 - p * p * p,
     done: p >= 1,
   };
 }

@@ -251,6 +251,7 @@ export function createRenderer(app: Application): Renderer {
     explosions.explode({ x, y, color, scale: FALL_POP });
     warp.shockwave(x, y, -FALL_POP);
     swell.kick(FALL_POP);
+    lighting.flash(x, y, color, 1.2);
   });
   fxLayer.addChildAt(falls.view, fxLayer.getChildIndex(carsLayer));
   const bridgeShadow = new Graphics();
