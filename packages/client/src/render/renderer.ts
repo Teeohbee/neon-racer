@@ -28,7 +28,8 @@ import { neonStroke } from "./neon";
 import { HAZARD_COLORS, LIGHT, UI } from "./palette";
 import { createRefraction } from "./refraction";
 import { drawSlipstream } from "./slipstream";
-import { grainTexture } from "./textures";
+import { grainTexture, puffTexture } from "./textures";
+import { createTyreSmoke } from "./tyre-smoke";
 import { viewRect } from "../view-rect";
 import type { AimView, CarView, FrameView, Renderer, SketchView } from "./types";
 
@@ -263,6 +264,9 @@ export function createRenderer(app: Application): Renderer {
   const upperGlows = new RenderLayer();
   fxLayer.addChildAt(glows, fxLayer.getChildIndex(lightTrails.view));
   fxLayer.addChildAt(upperGlows, fxLayer.getChildIndex(lightTrails.upperView));
+  const puffTex = puffTexture(96);
+  const tyreSmoke = createTyreSmoke(puffTex);
+  fxLayer.addChildAt(tyreSmoke.view, fxLayer.getChildIndex(slipstreamG));
   fxLayer.addChildAt(fireLayer, fxLayer.getChildIndex(glows));
   fxLayer.addChildAt(upperFireLayer, fxLayer.getChildIndex(upperGlows));
   fxRoot.addChild(fxLayer);
@@ -451,14 +455,14 @@ export function createRenderer(app: Application): Renderer {
       const p = side[i]!;
       const b = bucketOf(p);
       if (b !== bucket) {
-        trailsG.stroke({ width: 4, color, alpha: (bucket / TRAIL_BUCKETS) * 0.6, cap: "round", join: "round" });
+        trailsG.stroke({ width: 5, color, alpha: (bucket / TRAIL_BUCKETS) * 0.85, cap: "round", join: "round" });
         const prev = side[i - 1]!;
         trailsG.moveTo(prev.x, prev.y);
         bucket = b;
       }
       trailsG.lineTo(p.x, p.y);
     }
-    trailsG.stroke({ width: 4, color, alpha: (bucket / TRAIL_BUCKETS) * 0.6, cap: "round", join: "round" });
+    trailsG.stroke({ width: 5, color, alpha: (bucket / TRAIL_BUCKETS) * 0.85, cap: "round", join: "round" });
   };
 
   const drawHazard = (h: Hazard, now: number, carsById: Map<string, CarView>) => {
@@ -620,6 +624,7 @@ export function createRenderer(app: Application): Renderer {
       boostFx.update(frame.cars, t, dt);
       updateCars(frame.cars, t, dt);
       lightTrails.update(frame.cars, t);
+      tyreSmoke.update(frame.cars, dt);
       glitch.world({ dt, t, camera, zoom: fit.base / camera.scale, screen: { w: fit.sw, h: fit.sh }, locate: (id) => carsById.get(id) });
       const corrupt = glitch.leader(frame.cars, frame.track, frame.dangerLine, dt);
       for (const [id, sprite] of cars) sprite.label.text = id === corrupt?.id ? corrupt.text : sprite.name;
@@ -726,6 +731,7 @@ export function createRenderer(app: Application): Renderer {
       root.destroy({ children: true });
       fxRoot.destroy({ children: true });
       grainTex.destroy(true);
+      puffTex.destroy(true);
       cars.clear();
       trails.clear();
       sparks = [];
