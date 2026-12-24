@@ -3,6 +3,8 @@ import { vertex, wgslVertex } from "pixi-filters";
 import { RING, ringRadius } from "./explosion-math";
 
 const SLOTS = 3;
+/** The last quarter of a wave bends the picture by under two pixels, which is not worth a full-screen pass. */
+const SEEN = 0.75;
 export const WAVE = { band: 95, push: 30, fringe: 0.12 };
 
 interface Wave {
@@ -120,7 +122,7 @@ export function createRefraction() {
       waves = [...waves, { x, y, scale, age: 0 }].slice(-SLOTS);
     },
     update(dt: number, zoom: number, toScreen: (x: number, y: number) => [number, number]) {
-      waves = waves.filter((w) => (w.age += dt) < RING.life);
+      waves = waves.filter((w) => (w.age += dt) < RING.life * SEEN);
       uniforms.uBand = WAVE.band * zoom;
       for (let i = 0; i < SLOTS; i++) {
         const w = waves[i];
